@@ -1,0 +1,84 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] — Nbehni</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'system-ui', '-apple-system', 'Segoe UI', 'Arial', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        .validation-summary-errors ul { list-style: none; }
+        .validation-summary-valid { display: none; }
+        .error-msg:empty { display: none; }
+        input.invalid,
+        input.input-validation-error {
+            border-color: #d92d20 !important;
+            background-color: #fffafa !important;
+        }
+    </style>
+
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="font-sans min-h-screen flex flex-col lg:flex-row bg-white text-[#0a0a0a]">
+
+    <!-- Panneau gauche commun à toutes les pages Auth -->
+    <aside class="hidden lg:flex lg:flex-1 bg-[#0a0a0a] text-white flex-col justify-between p-12 sticky top-0 h-screen relative overflow-hidden">
+        <video autoplay muted loop playsinline
+               class="absolute inset-0 w-full h-full object-cover opacity-55 pointer-events-none">
+            <source src="~/videos/nbehni-auth.mp4" type="video/mp4" />
+        </video>
+
+        <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/75 pointer-events-none"></div>
+
+        <div class="relative z-10 flex items-center gap-2.5 text-2xl font-bold tracking-wider">
+            <span>NBEHNI.</span>
+        </div>
+
+        <div class="relative z-10 my-auto">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 mb-4 text-xs font-medium tracking-wide uppercase bg-white/15 backdrop-blur-sm rounded-full text-white">
+                <i data-lucide="@(ViewData["AsideIcon"] ?? "shield-check")" class="w-3.5 h-3.5"></i>
+                @(ViewData["AsideBadge"] ?? "Protection & Confidentialité")
+            </span>
+            <h1 class="text-4xl xl:text-[2.6rem] font-semibold leading-tight mb-4">
+                @Html.Raw(ViewData["AsideTitle"] ?? "Protégez votre<br />véhicule en 1 scan.")
+            </h1>
+            <p class="text-neutral-200 font-light max-w-md leading-relaxed">
+                @(ViewData["AsideSubtitle"] ?? "Générez votre QR Code personnel, collez-le sur votre pare-brise et laissez les passants vous prévenir anonymement en cas d'oubli ou de risque de fourrière.")
+            </p>
+        </div>
+
+        <div class="relative z-10 text-xs text-neutral-400">
+            &copy; @DateTime.Now.Year Nbehni. Tous droits réservés.
+        </div>
+    </aside>
+
+    <!-- Panneau droit (contenu spécifique à chaque vue) -->
+    <main class="flex-1 flex items-center justify-center px-6 py-8 lg:py-10 lg:px-10 min-h-screen">
+        @RenderBody()
+    </main>
+
+    <script>
+        lucide.createIcons();
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

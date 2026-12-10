@@ -79,3 +79,10 @@ coverage/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Fichiers de configuration avec secrets
+appsettings.json
+appsettings.*.json
+!appsettings.Example.json
+**/appsettings.json
+**/appsettings.*.json

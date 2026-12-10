@@ -1,0 +1,165 @@
+﻿/* Page d'accueil : animations légères (CSS + IntersectionObserver, sans bibliothèque).
+   Tout est visible par défaut ; les états masqués n'existent que si html.anim est posé par home.js
+   (JS actif et prefers-reduced-motion non activé). */
+
+:root {
+    --header-h: 72px;
+}
+/* Pas de scroll-behavior CSS : il perturbe ScrollTrigger. Le défilement fluide des ancres est géré dans home.js. */
+section[id] {
+    scroll-margin-top: var(--header-h);
+}
+
+/* ---------- Barre de progression de lecture ---------- */
+.scroll-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    z-index: 60;
+    background: #0a0a0a;
+    transform-origin: left;
+    transform: scaleX(0);
+    pointer-events: none;
+}
+
+/* ---------- Hero ---------- */
+.hero-scene {
+    perspective: 1000px;
+}
+
+.hero-tilt {
+    transform: rotateX(3deg) rotateY(-6deg);
+    transition: transform .25s ease-out;
+    will-change: transform;
+}
+
+.hero-scan-line {
+    animation: hero-scan 2.2s ease-in-out infinite alternate;
+}
+
+.hero-notif {
+    animation: hero-float 3.6s ease-in-out infinite alternate;
+}
+
+@keyframes hero-scan {
+    from {
+        top: .75rem;
+    }
+
+    to {
+        top: calc(100% - .875rem);
+    }
+}
+
+@keyframes hero-float {
+    from {
+        transform: translateY(0);
+    }
+
+    to {
+        transform: translateY(-5px);
+    }
+}
+
+/* ---------- Apparition au scroll ---------- */
+.anim .reveal {
+    opacity: 0;
+    translate: 0 18px;
+    transition: opacity .6s ease, translate .6s ease, transform .25s ease, box-shadow .25s ease, border-color .2s ease;
+}
+
+    .anim .reveal.is-visible {
+        opacity: 1;
+        translate: 0 0;
+    }
+
+/* ---------- Timeline des étapes ---------- */
+.anim .steps-section:not(.gsap) .step-item {
+    opacity: .35;
+    transition: opacity .45s ease;
+}
+
+    .anim .steps-section:not(.gsap) .step-item.is-reached {
+        opacity: 1;
+    }
+
+.anim .steps-section:not(.gsap) .step-dot {
+    border-color: #d4d4d4;
+    transition: border-color .3s ease;
+}
+
+.anim .steps-section:not(.gsap) .step-item.is-reached .step-dot {
+    border-color: #0a0a0a;
+}
+
+.anim .steps-section:not(.gsap) .step-core {
+    transform: scale(0);
+    transition: transform .3s ease;
+}
+
+.anim .steps-section:not(.gsap) .step-item.is-reached .step-core {
+    transform: scale(1);
+}
+
+.anim .steps-section:not(.gsap) .step-fill {
+    transform: scaleY(0);
+    transition: transform .6s ease;
+}
+
+.anim .steps-section:not(.gsap) .step-item.is-filled .step-fill {
+    transform: scaleY(1);
+}
+
+/* ---------- Section étapes pilotée par GSAP (desktop : épinglée) ---------- */
+.steps-section.gsap-pin {
+    height: calc(100svh - var(--header-h));
+    min-height: 560px;
+    padding-block: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+/* ---------- Cartes avantages : survol ---------- */
+.h-card {
+    transition: transform .25s ease, box-shadow .25s ease, border-color .2s ease;
+}
+
+    .h-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 24px rgba(0,0,0,.08);
+    }
+
+/* ---------- Lien de navigation de la section visible ---------- */
+#mainHeader nav a[aria-current="true"] {
+    color: #0a0a0a;
+}
+
+/* ---------- Simulateur : arrivée d'une alerte ---------- */
+.pop-in {
+    animation: pop-in .35s ease-out;
+}
+
+@keyframes pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(-12px) scale(.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-scan-line, .hero-notif, .pop-in {
+        animation: none;
+    }
+
+    .hero-tilt {
+        transition: none;
+    }
+}
