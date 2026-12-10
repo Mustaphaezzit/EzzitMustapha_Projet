@@ -10,9 +10,32 @@
     var serverError = (ViewBag.Error as string) ?? (TempData["Error"] as string);
 }
 
-<div class="w-full max-w-[580px]">
+<style>
+    /* Le formulaire s'adapte à la hauteur de l'écran pour tenir sans scroll.
+       Écran haut : rendu normal. Écran moyen : espacements réduits. Écran court : mots de passe côte à côte. */
+    @@media (max-height: 880px) {
+        .reg h2 { font-size: 1.65rem; line-height: 2rem; margin-bottom: .125rem; }
+        .reg .reg-sub { margin-bottom: .875rem; }
+        .reg .reg-field { margin-bottom: .625rem; }
+        .reg .reg-field label.block { margin-bottom: .25rem; }
+        .reg .relative > input { padding-top: .6rem; padding-bottom: .6rem; }
+        .reg #submitBtn { padding-top: .7rem; padding-bottom: .7rem; font-size: .95rem; }
+        .reg .reg-sep { margin: .75rem 0; }
+        .reg .reg-social button { padding-top: .55rem; padding-bottom: .55rem; }
+        .reg .reg-foot { margin-top: .75rem; }
+    }
+    @@media (max-height: 780px) and (min-width: 640px) {
+        .reg .reg-pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1rem; }
+    }
+    @@media (max-height: 680px) {
+        .reg .reg-sub { display: none; }
+        .reg h2 { margin-bottom: .75rem; }
+    }
+</style>
+
+<div class="reg w-full max-w-[580px]">
     <h2 class="text-3xl font-semibold mb-1.5">Créer un compte Nbehni</h2>
-    <p class="text-neutral-500 text-sm mb-6">Inscrivez-vous pour activer votre QR Code véhicule.</p>
+    <p class="reg-sub text-neutral-500 text-sm mb-6">Inscrivez-vous pour activer votre QR Code véhicule.</p>
 
     @if (!string.IsNullOrEmpty(serverError))
     {
@@ -26,107 +49,114 @@
         <div asp-validation-summary="ModelOnly" class="bg-[#fef3f2] border border-[#fecdca] text-[#d92d20] px-3.5 py-3 rounded-xl text-sm mb-5"></div>
 
         <!-- Nom complet -->
-        <div class="mb-4">
+        <div class="reg-field mb-4">
             <label asp-for="FullName" class="block text-xs font-medium mb-1.5">Nom complet</label>
             <div class="relative">
                 <i data-lucide="user" class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                 <input asp-for="FullName" placeholder="Ex : Mustapha Ezzit" autocomplete="name"
-                       class="w-full pl-10 pr-4 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
+                       class="w-full pl-10 pr-4 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition duration-200 focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
             </div>
             <span asp-validation-for="FullName" class="error-msg block text-[#d92d20] text-xs mt-1" id="nameError"></span>
         </div>
 
         <!-- Adresse e-mail -->
-        <div class="mb-4">
+        <div class="reg-field mb-4">
             <label asp-for="Email" class="block text-xs font-medium mb-1.5">Adresse e-mail</label>
             <div class="relative">
                 <i data-lucide="mail" class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                 <input asp-for="Email" type="email" placeholder="nom@domaine.ma" autocomplete="email"
-                       class="w-full pl-10 pr-4 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
+                       class="w-full pl-10 pr-4 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition duration-200 focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
             </div>
             <span asp-validation-for="Email" class="error-msg block text-[#d92d20] text-xs mt-1" id="emailError"></span>
         </div>
 
         <!-- Téléphone & Ville -->
         <div class="flex flex-col sm:flex-row sm:gap-4">
-            <div class="flex-1 min-w-0 mb-4">
+            <div class="reg-field flex-1 min-w-0 mb-4">
                 <label asp-for="PhoneNumber" class="block text-xs font-medium mb-1.5">Téléphone <span class="text-neutral-500 font-light">(optionnel)</span></label>
                 <div class="relative">
                     <i data-lucide="phone" class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                     <input asp-for="PhoneNumber" type="tel" placeholder="06 12 34 56 78" autocomplete="tel"
-                           class="w-full pl-10 pr-4 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
+                           class="w-full pl-10 pr-4 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition duration-200 focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
                 </div>
                 <span asp-validation-for="PhoneNumber" class="error-msg block text-[#d92d20] text-xs mt-1" id="telError"></span>
             </div>
 
-            <div class="flex-1 min-w-0 mb-4">
+            <div class="reg-field flex-1 min-w-0 mb-4">
                 <label asp-for="City" class="block text-xs font-medium mb-1.5">Ville <span class="text-neutral-500 font-light">(optionnel)</span></label>
                 <div class="relative">
                     <i data-lucide="map-pin" class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                     <input asp-for="City" placeholder="Casablanca, Rabat..." autocomplete="address-level2"
-                           class="w-full pl-10 pr-4 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
+                           class="w-full pl-10 pr-4 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition duration-200 focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
                 </div>
                 <span asp-validation-for="City" class="error-msg block text-[#d92d20] text-xs mt-1"></span>
             </div>
         </div>
 
-        <!-- Mot de passe -->
-        <div class="mb-4">
-            <label asp-for="MotDePasse" class="block text-xs font-medium mb-1.5">Mot de passe</label>
-            <div class="relative">
-                <i data-lucide="lock" class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                <input asp-for="MotDePasse" type="password" placeholder="Minimum 8 caractères" autocomplete="new-password"
-                       class="w-full pl-10 pr-11 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
-                <button type="button" data-target="MotDePasse" aria-label="Afficher ou masquer le mot de passe"
-                        class="toggle-pwd absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-[#0a0a0a] p-1 rounded-lg transition">
-                    <i data-lucide="eye" class="w-4 h-4"></i>
-                </button>
+        <!-- Mots de passe (côte à côte sur les écrans courts) -->
+        <div class="reg-pair">
+            <div class="reg-field mb-4">
+                <label asp-for="MotDePasse" class="block text-xs font-medium mb-1.5">Mot de passe</label>
+                <div class="relative">
+                    <i data-lucide="lock" class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input asp-for="MotDePasse" type="password" placeholder="Minimum 8 caractères" autocomplete="new-password"
+                           class="w-full pl-10 pr-11 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition duration-200 focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
+                    <button type="button" data-target="MotDePasse" aria-label="Afficher ou masquer le mot de passe"
+                            class="toggle-pwd absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-[#0a0a0a] p-1 rounded-lg transition duration-200">
+                        <i data-lucide="eye" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <span asp-validation-for="MotDePasse" class="error-msg block text-[#d92d20] text-xs mt-1" id="pwdError"></span>
             </div>
-            <span asp-validation-for="MotDePasse" class="error-msg block text-[#d92d20] text-xs mt-1" id="pwdError"></span>
-        </div>
 
-        <!-- Confirmer le mot de passe -->
-        <div class="mb-4">
-            <label asp-for="ConfirmMotDePasse" class="block text-xs font-medium mb-1.5">Confirmer le mot de passe</label>
-            <div class="relative">
-                <i data-lucide="lock" class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                <input asp-for="ConfirmMotDePasse" type="password" placeholder="Répétez le mot de passe" autocomplete="new-password"
-                       class="w-full pl-10 pr-11 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
-                <button type="button" data-target="ConfirmMotDePasse" aria-label="Afficher ou masquer la confirmation du mot de passe"
-                        class="toggle-pwd absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-[#0a0a0a] p-1 rounded-lg transition">
-                    <i data-lucide="eye" class="w-4 h-4"></i>
-                </button>
+            <div class="reg-field mb-4">
+                <label asp-for="ConfirmMotDePasse" class="block text-xs font-medium mb-1.5">Confirmer le mot de passe</label>
+                <div class="relative">
+                    <i data-lucide="lock" class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input asp-for="ConfirmMotDePasse" type="password" placeholder="Répétez le mot de passe" autocomplete="new-password"
+                           class="w-full pl-10 pr-11 py-3 text-sm text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none placeholder:text-neutral-400 transition duration-200 focus:bg-white focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5" />
+                    <button type="button" data-target="ConfirmMotDePasse" aria-label="Afficher ou masquer la confirmation du mot de passe"
+                            class="toggle-pwd absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-[#0a0a0a] p-1 rounded-lg transition duration-200">
+                        <i data-lucide="eye" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <span asp-validation-for="ConfirmMotDePasse" class="error-msg block text-[#d92d20] text-xs mt-1" id="confirmPwdError"></span>
             </div>
-            <span asp-validation-for="ConfirmMotDePasse" class="error-msg block text-[#d92d20] text-xs mt-1" id="confirmPwdError"></span>
         </div>
 
         <!-- Consentement -->
-        <div class="mt-2 mb-4">
+        <div class="reg-field mt-2 mb-4">
             <label class="flex items-start gap-2.5 text-xs text-neutral-500 cursor-pointer" asp-for="AcceptConsent">
                 <input asp-for="AcceptConsent" type="checkbox" class="mt-0.5 w-4 h-4 accent-[#0a0a0a] cursor-pointer shrink-0" />
-                <span>J'accepte les conditions d'utilisation et la politique de confidentialité.</span>
+                <span>
+                    J'accepte les conditions d'utilisation et la
+                    <a asp-controller="Home" asp-action="Privacy" target="_blank" rel="noopener noreferrer"
+                       class="text-[#0a0a0a] font-medium underline underline-offset-2 hover:text-neutral-700 transition duration-200">
+                        politique de confidentialité
+                    </a>.
+                </span>
             </label>
             <span asp-validation-for="AcceptConsent" class="error-msg block text-[#d92d20] text-xs mt-1" id="consentError"></span>
         </div>
 
         <button type="submit" id="submitBtn"
-                class="w-full py-3.5 text-base font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl cursor-pointer inline-flex items-center justify-center gap-2 transition hover:bg-white hover:text-[#0a0a0a] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed">
+                class="w-full py-3.5 text-base font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl cursor-pointer inline-flex items-center justify-center gap-2 transition-all duration-200 ease-in-out hover:bg-white hover:text-[#0a0a0a] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed">
             <i data-lucide="user-plus" class="w-4 h-4"></i>
             <span id="submitBtnText">Créer mon compte</span>
         </button>
     </form>
 
     <!-- Séparateur -->
-    <div class="flex items-center text-center my-5 text-neutral-500 text-xs">
+    <div class="reg-sep flex items-center text-center my-5 text-neutral-500 text-xs">
         <div class="flex-1 border-b border-neutral-300"></div>
         <span class="px-3">ou s'inscrire avec</span>
         <div class="flex-1 border-b border-neutral-300"></div>
     </div>
 
     <!-- Inscription sociale (Google & GitHub) -->
-    <form method="post" asp-controller="Auth" asp-action="ExternalLogin" class="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
+    <form method="post" asp-controller="Auth" asp-action="ExternalLogin" class="reg-social flex flex-col sm:flex-row gap-2.5 sm:gap-3">
         <button type="submit" name="provider" value="Google"
-                class="flex-1 py-3 px-4 flex items-center justify-center gap-2.5 text-sm font-medium text-[#0a0a0a] bg-white border-[1.5px] border-neutral-300 rounded-xl cursor-pointer transition hover:border-[#0a0a0a] hover:bg-neutral-100 active:scale-[0.98]">
+                class="flex-1 py-3 px-4 flex items-center justify-center gap-2.5 text-sm font-medium text-[#0a0a0a] bg-white border-[1.5px] border-neutral-300 rounded-xl cursor-pointer transition-all duration-200 ease-in-out hover:border-[#0a0a0a] hover:bg-neutral-100 active:scale-[0.98]">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
                 <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
@@ -137,7 +167,7 @@
         </button>
 
         <button type="submit" name="provider" value="GitHub"
-                class="flex-1 py-3 px-4 flex items-center justify-center gap-2.5 text-sm font-medium text-[#0a0a0a] bg-white border-[1.5px] border-neutral-300 rounded-xl cursor-pointer transition hover:border-[#0a0a0a] hover:bg-neutral-100 active:scale-[0.98]">
+                class="flex-1 py-3 px-4 flex items-center justify-center gap-2.5 text-sm font-medium text-[#0a0a0a] bg-white border-[1.5px] border-neutral-300 rounded-xl cursor-pointer transition-all duration-200 ease-in-out hover:border-[#0a0a0a] hover:bg-neutral-100 active:scale-[0.98]">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#181717" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
             </svg>
@@ -145,8 +175,8 @@
         </button>
     </form>
 
-    <p class="text-center mt-5 text-xs text-neutral-500">
-        Vous avez déjà un compte ? <a asp-controller="Auth" asp-action="Index" class="text-[#0a0a0a] font-medium hover:underline">Se connecter</a>
+    <p class="reg-foot text-center mt-5 text-xs text-neutral-500">
+        Vous avez déjà un compte ? <a asp-controller="Auth" asp-action="Index" class="text-[#0a0a0a] font-medium hover:underline transition duration-200">Se connecter</a>
     </p>
 </div>
 

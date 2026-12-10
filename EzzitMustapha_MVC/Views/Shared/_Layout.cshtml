@@ -10,8 +10,28 @@
     <meta name="description" content="Nbehni — Protégez votre véhicule en 1 scan. Recevez des alertes anonymes en cas d'oubli (phares, vitre ouverte, stationnement gênant) sans exposer votre numéro." />
     <title>@ViewData["Title"] — Nbehni</title>
 
-    <link rel="preload" href="~/fonts/poppins-400.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="~/images/logo/logo.svg" />
+    <link rel="alternate icon" type="image/png" href="~/images/logo/logo.png" />
+
+    <!-- Google Fonts : Poppins -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'system-ui', '-apple-system', 'Segoe UI', 'Arial', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="font-sans min-h-screen flex flex-col bg-white text-[#0a0a0a] antialiased selection:bg-[#0a0a0a] selection:text-white overflow-x-clip">
@@ -23,10 +43,8 @@
     <header id="mainHeader" class="sticky top-0 z-50 bg-white/85 backdrop-blur-md border-b border-neutral-200/80 transition-shadow">
         <div class="max-w-6xl mx-auto px-6 h-16 lg:h-[72px] flex items-center justify-between">
 
-            <a asp-controller="Home" asp-action="Index" class="flex items-center gap-2 text-xl lg:text-2xl font-bold tracking-wider">
-                <span class="w-8 h-8 rounded-lg bg-[#0a0a0a] text-white inline-flex items-center justify-center">
-                    <i data-lucide="qr-code" class="w-4 h-4"></i>
-                </span>
+            <a asp-controller="Home" asp-action="Index" class="flex items-center gap-2.5 text-xl lg:text-2xl font-bold tracking-wider">
+                <img src="~/images/logo/logo.svg" alt="Logo Nbehni" class="h-8 lg:h-9 w-auto object-contain" asp-append-version="true" />
                 <span>NBEHNI.</span>
             </a>
 
@@ -122,10 +140,8 @@
     <footer class="border-t border-neutral-200 bg-neutral-50 text-neutral-600">
         <div class="max-w-6xl mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
             <div class="md:col-span-2">
-                <a asp-controller="Home" asp-action="Index" class="inline-flex items-center gap-2 text-xl font-bold tracking-wider text-[#0a0a0a] mb-3">
-                    <span class="w-7 h-7 rounded-lg bg-[#0a0a0a] text-white inline-flex items-center justify-center">
-                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
-                    </span>
+                <a asp-controller="Home" asp-action="Index" class="inline-flex items-center gap-2.5 text-xl font-bold tracking-wider text-[#0a0a0a] mb-3">
+                    <img src="~/images/logo/logo.svg" alt="Logo Nbehni" class="h-7 w-auto object-contain" asp-append-version="true" />
                     <span>NBEHNI.</span>
                 </a>
                 <p class="text-xs text-neutral-500 max-w-sm leading-relaxed">
@@ -173,8 +189,8 @@
         </div>
     </footer>
 
-    <!-- Scripts locaux uniquement (CSP : aucun script inline, aucun CDN) -->
-    <script src="~/lib/lucide/lucide.min.js" defer></script>
+    <!-- Lucide (CDN) puis scripts du site -->
+    <script src="https://unpkg.com/lucide@latest"></script>
     <script src="~/js/layout.js" defer asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

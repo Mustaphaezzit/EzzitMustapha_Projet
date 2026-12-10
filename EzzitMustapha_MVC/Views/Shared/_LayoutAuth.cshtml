@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] — Nbehni</title>
 
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="~/images/logo/logo.svg" />
+    <link rel="alternate icon" type="image/png" href="~/images/logo/logo.png" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -49,9 +53,10 @@
 
         <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/75 pointer-events-none"></div>
 
-        <div class="relative z-10 flex items-center gap-2.5 text-2xl font-bold tracking-wider">
+        <a asp-controller="Home" asp-action="Index" class="relative z-10 inline-flex items-center gap-2.5 text-2xl font-bold tracking-wider text-white w-fit">
+            <img src="~/images/logo/logo.svg" alt="Logo Nbehni" class="h-9 w-auto object-contain brightness-0 invert" asp-append-version="true" />
             <span>NBEHNI.</span>
-        </div>
+        </a>
 
         <div class="relative z-10 my-auto">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 mb-4 text-xs font-medium tracking-wide uppercase bg-white/15 backdrop-blur-sm rounded-full text-white">
@@ -67,7 +72,7 @@
         </div>
 
         <div class="relative z-10 text-xs text-neutral-400">
-            &copy; @DateTime.Now.Year Nbehni. Tous droits réservés.
+            &copy; @DateTime.UtcNow.Year Nbehni. Tous droits réservés.
         </div>
     </aside>
 

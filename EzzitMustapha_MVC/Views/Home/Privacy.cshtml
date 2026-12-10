@@ -1,6 +1,205 @@
 ﻿@{
-    ViewData["Title"] = "Privacy Policy";
+    ViewData["Title"] = "Politique de confidentialité";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<!-- En-tête de la page -->
+<section class="border-b border-neutral-200/80 bg-neutral-50/70">
+    <div class="max-w-4xl mx-auto px-6 py-14 lg:py-18">
+        <div class="section-header">
+            <div class="inline-flex items-center gap-2 px-3 py-1 mb-4 text-xs font-medium bg-white border border-neutral-200 rounded-full text-neutral-700">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#0a0a0a]"></i>
+                <span>Protection des données personnelles</span>
+            </div>
+
+            <h1 class="text-3xl sm:text-4xl lg:text-[2.6rem] font-semibold tracking-tight leading-tight mb-3">
+                Politique de confidentialité
+            </h1>
+            <p class="text-sm sm:text-base text-neutral-500 font-light max-w-2xl leading-relaxed">
+                Chez <strong class="font-medium text-[#0a0a0a]">Nbehni</strong>, la confidentialité est au cœur du service : permettre à un passant de vous prévenir en cas d'urgence autour de votre véhicule sans jamais exposer vos coordonnées personnelles.
+            </p>
+            <div class="mt-5 flex flex-wrap items-center gap-4 text-xs text-neutral-400">
+                <span class="inline-flex items-center gap-1.5">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                    Dernière mise à jour : Décembre @DateTime.Now.Year
+                </span>
+                <span>&bull;</span>
+                <span>Référentiel : Loi n° 09-08 (CNDP) &amp; principes RGPD</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Contenu structuré -->
+<section class="py-14 lg:py-18 bg-white">
+    <div class="max-w-4xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10">
+
+        <!-- Sommaire latéral rapide (Desktop) -->
+        <aside class="hidden lg:block lg:col-span-4">
+            <div class="sticky top-24 p-5 rounded-2xl bg-neutral-50 border border-neutral-200/80">
+                <div class="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-3">Sommaire</div>
+                <nav class="space-y-2 text-xs font-medium text-neutral-600" aria-label="Sommaire de la politique de confidentialité">
+                    <a href="#engagement" class="block py-1 hover:text-[#0a0a0a] transition duration-200">1. Principe d'anonymat</a>
+                    <a href="#donnees-collectees" class="block py-1 hover:text-[#0a0a0a] transition duration-200">2. Données collectées</a>
+                    <a href="#finalites" class="block py-1 hover:text-[#0a0a0a] transition duration-200">3. Utilisation des données</a>
+                    <a href="#securite" class="block py-1 hover:text-[#0a0a0a] transition duration-200">4. Sécurité &amp; conservation</a>
+                    <a href="#droits" class="block py-1 hover:text-[#0a0a0a] transition duration-200">5. Vos droits</a>
+                    <a href="#contact" class="block py-1 hover:text-[#0a0a0a] transition duration-200">6. Contact</a>
+                </nav>
+            </div>
+        </aside>
+
+        <!-- Articles -->
+        <div class="lg:col-span-8 space-y-10 text-sm text-neutral-600 leading-relaxed">
+
+            <!-- 1. Principe d'anonymat -->
+            <article id="engagement" class="scroll-mt-24 p-6 rounded-2xl bg-[#0a0a0a] text-white">
+                <div class="flex items-center gap-2.5 mb-3">
+                    <span class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
+                        <i data-lucide="eye-off" class="w-4 h-4 text-white"></i>
+                    </span>
+                    <h2 class="text-lg font-semibold">1. Engagement d'anonymat lors du scan</h2>
+                </div>
+                <p class="text-xs sm:text-sm text-neutral-300 font-light leading-relaxed">
+                    Lorsqu'un tiers scanne le QR Code apposé sur votre véhicule, <strong class="font-medium text-white">aucune donnée personnelle nominative</strong> (nom complet, numéro de téléphone, adresse e-mail ou adresse postale) ne lui est communiquée. L'alerte transite exclusivement via un identifiant technique associé à votre vignette active.
+                </p>
+            </article>
+
+            <!-- 2. Données collectées -->
+            <article id="donnees-collectees" class="scroll-mt-24 space-y-3">
+                <h2 class="text-xl font-semibold text-[#0a0a0a] flex items-center gap-2">
+                    <i data-lucide="database" class="w-5 h-5 text-neutral-400"></i>
+                    <span>2. Données collectées</span>
+                </h2>
+                <p>Nous collectons uniquement les données strictement nécessaires au fonctionnement et à la sécurité du service :</p>
+                <ul class="space-y-2.5 pl-1">
+                    <li class="flex items-start gap-2.5">
+                        <i data-lucide="check" class="w-4 h-4 text-[#0a0a0a] shrink-0 mt-1"></i>
+                        <span><strong class="font-medium text-[#0a0a0a]">Données de compte :</strong> nom complet, adresse e-mail (obligatoire pour la vérification et la récupération du compte), numéro de téléphone et ville (optionnels), ainsi que le mot de passe stocké exclusivement sous forme chiffrée (hachage sécurisé).</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <i data-lucide="check" class="w-4 h-4 text-[#0a0a0a] shrink-0 mt-1"></i>
+                        <span><strong class="font-medium text-[#0a0a0a]">Connexion via tiers (Google / GitHub) :</strong> si vous utilisez l'authentification sociale, nous recevons uniquement votre nom, votre adresse e-mail et l'identifiant du fournisseur OAuth.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <i data-lucide="check" class="w-4 h-4 text-[#0a0a0a] shrink-0 mt-1"></i>
+                        <span><strong class="font-medium text-[#0a0a0a]">Données liées aux QR Codes et alertes :</strong> jetons uniques de vignette, motifs d'alerte envoyés, messages échangés dans le chat éphémère et journaux techniques anti-abus (horodatage et prévention du spam).</span>
+                    </li>
+                </ul>
+            </article>
+
+            <!-- 3. Finalités -->
+            <article id="finalites" class="scroll-mt-24 space-y-3 border-t border-neutral-200 pt-8">
+                <h2 class="text-xl font-semibold text-[#0a0a0a] flex items-center gap-2">
+                    <i data-lucide="layers" class="w-5 h-5 text-neutral-400"></i>
+                    <span>3. Utilisation des données</span>
+                </h2>
+                <p>Vos informations sont traitées uniquement pour :</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div class="p-4 rounded-xl bg-neutral-50 border border-neutral-200/80">
+                        <div class="text-xs font-semibold text-[#0a0a0a] mb-1">Acheminement des alertes</div>
+                        <p class="text-xs text-neutral-500">Vous notifier en temps réel lorsqu'un passant signale un incident sur votre véhicule.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-neutral-50 border border-neutral-200/80">
+                        <div class="text-xs font-semibold text-[#0a0a0a] mb-1">Sécurité &amp; Modération</div>
+                        <p class="text-xs text-neutral-500">Vérifier votre adresse e-mail, protéger votre accès et bloquer les signalements abusifs.</p>
+                    </div>
+                </div>
+                <p class="text-xs text-neutral-500 pt-1">
+                    Nbehni ne vend, ne loue et ne cède jamais vos données personnelles à des tiers ou régies publicitaires.
+                </p>
+            </article>
+
+            <!-- 4. Sécurité & Conservation -->
+            <article id="securite" class="scroll-mt-24 space-y-3 border-t border-neutral-200 pt-8">
+                <h2 class="text-xl font-semibold text-[#0a0a0a] flex items-center gap-2">
+                    <i data-lucide="lock" class="w-5 h-5 text-neutral-400"></i>
+                    <span>4. Sécurité et durée de conservation</span>
+                </h2>
+                <p>
+                    Toutes les communications avec la plateforme sont chiffrées via <strong class="font-medium text-[#0a0a0a]">HTTPS/TLS</strong>. Les jetons de validation d'e-mail (valables 24 heures) et de réinitialisation de mot de passe (valables 1 heure) sont générés cryptographiquement et invalidés automatiquement après usage.
+                </p>
+                <p>
+                    Vos données de profil et vos QR Codes sont conservés tant que votre compte reste actif. Vous pouvez désactiver une vignette ou supprimer votre compte à tout moment depuis votre espace personnel.
+                </p>
+            </article>
+
+            <!-- 5. Vos droits -->
+            <article id="droits" class="scroll-mt-24 space-y-3 border-t border-neutral-200 pt-8">
+                <h2 class="text-xl font-semibold text-[#0a0a0a] flex items-center gap-2">
+                    <i data-lucide="user-check" class="w-5 h-5 text-neutral-400"></i>
+                    <span>5. Vos droits</span>
+                </h2>
+                <p>
+                    Conformément à la législation applicable en matière de protection des données à caractère personnel (notamment la loi marocaine n° 09-08), vous disposez d'un droit d'accès, de rectification, d'opposition et de suppression de vos informations personnelles.
+                </p>
+            </article>
+
+            <!-- 6. Contact -->
+            <article id="contact" class="scroll-mt-24 p-6 rounded-2xl bg-neutral-50 border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-[#0a0a0a] mb-1">Une question sur vos données ?</h2>
+                    <p class="text-xs text-neutral-500">Notre équipe répond à toute demande liée à la confidentialité de votre compte.</p>
+                </div>
+                <a href="mailto:contact@nbehni.ma"
+                   class="px-4 py-2.5 text-xs font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2 transition-all duration-200 ease-in-out hover:bg-white hover:text-[#0a0a0a] shrink-0">
+                    <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+                    <span>Nous contacter</span>
+                </a>
+            </article>
+
+        </div>
+    </div>
+</section>
+
+                @section Scripts {
+    <script>
+        (function () {
+            const tocLinks = document.querySelectorAll('aside nav a[href^="#"]');
+            const sections = Array.from(tocLinks)
+                .map(link => document.querySelector(link.getAttribute('href')))
+                .filter(Boolean);
+
+            // 1. Défilement fluide au clic sur un lien du sommaire
+            tocLinks.forEach(function (link) {
+                link.addEventListener('click', function (e) {
+                    const targetId = link.getAttribute('href');
+                    const target = document.querySelector(targetId);
+                    if (!target) return;
+
+                    e.preventDefault();
+                    const headerOffset = 96; // Hauteur de la navbar sticky + marge
+                    const targetY = target.getBoundingClientRect().top + window.scrollY - headerOffset;
+
+                    window.scrollTo({
+                        top: targetY,
+                        behavior: 'smooth'
+                    });
+
+                    history.pushState(null, '', targetId);
+                });
+            });
+
+            // 2. Mise en surbrillance automatique de la section active pendant le défilement
+            function updateActiveToc() {
+                const scrollPos = window.scrollY + 130;
+                let currentId = sections[0]?.id;
+
+                sections.forEach(function (sec) {
+                    if (sec.offsetTop <= scrollPos) {
+                        currentId = sec.id;
+                    }
+                });
+
+                tocLinks.forEach(function (link) {
+                    const isActive = link.getAttribute('href') === '#' + currentId;
+                    link.classList.toggle('text-[#0a0a0a]', isActive);
+                    link.classList.toggle('font-semibold', isActive);
+                    link.classList.toggle('translate-x-1', isActive);
+                });
+            }
+
+            window.addEventListener('scroll', updateActiveToc, { passive: true });
+            updateActiveToc();
+        })();
+    </script>
+}

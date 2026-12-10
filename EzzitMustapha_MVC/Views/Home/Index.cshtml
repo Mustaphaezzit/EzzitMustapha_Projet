@@ -7,9 +7,9 @@
     <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
 }
 
-<!-- ==================== 1. HERO (épinglé + carte 3D) ==================== -->
-<section id="hero" class="hero-section pin-screen relative overflow-hidden border-b border-neutral-200/80">
-    <div class="w-full max-w-6xl mx-auto px-6 py-16 lg:py-0 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+<!-- ==================== 1. HERO ==================== -->
+<section id="hero" class="hero-section relative overflow-hidden border-b border-neutral-200/80">
+    <div class="w-full max-w-6xl mx-auto px-6 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
 
         <div class="hero-copy lg:col-span-7">
             <div class="hero-stagger inline-flex items-center gap-2 px-3.5 py-1.5 mb-6 text-xs font-medium bg-neutral-100 border border-neutral-200 rounded-full text-neutral-700">
@@ -66,7 +66,7 @@
             </div>
         </div>
 
-        <!-- Scène 3D : scene (perspective) > tilt (souris) > card (scroll) > couches en profondeur -->
+        <!-- Carte inclinée légèrement à la souris -->
         <div class="hero-scene lg:col-span-5">
             <div class="hero-tilt mx-auto max-w-md">
                 <div class="hero-card relative bg-[#0a0a0a] text-white rounded-3xl p-7 shadow-2xl border border-neutral-800">
@@ -120,9 +120,9 @@
     </div>
 </section>
 
-<!-- ==================== 2. COMMENT ÇA MARCHE (épinglé + cartes empilées 3D) ==================== -->
-<section id="fonctionnement" class="stack-section pin-screen py-20 lg:py-0 bg-white">
-    <div class="w-full max-w-6xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+<!-- ==================== 2. COMMENT ÇA MARCHE (timeline texte) ==================== -->
+<section id="fonctionnement" class="steps-section py-20 lg:py-24 bg-white">
+    <div class="w-full max-w-6xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
 
         <div class="lg:col-span-5">
             <span class="text-xs font-semibold uppercase tracking-widest text-neutral-400">Simple &amp; rapide</span>
@@ -130,53 +130,48 @@
             <p class="text-neutral-500 text-sm sm:text-base font-light">
                 Aucune installation technique ni application mobile requise pour la personne qui scanne votre véhicule.
             </p>
-
-            <div class="stack-meta mt-10">
-                <div class="flex items-center gap-4">
-                    <div class="relative h-24 w-1 rounded-full bg-neutral-200 overflow-hidden" aria-hidden="true">
-                        <div class="stack-bar absolute inset-0 bg-[#0a0a0a]"></div>
-                    </div>
-                    <p class="text-sm text-neutral-500">
-                        <span id="stackCounter" class="font-semibold text-[#0a0a0a]">Étape 1</span> sur 3
-                    </p>
-                </div>
-            </div>
         </div>
 
-        <div class="stack-stage lg:col-span-7 flex flex-col gap-6">
-            <article class="stack-card p-8 rounded-3xl bg-white border border-neutral-200 shadow-lg flex flex-col justify-center">
-                <div class="w-12 h-12 rounded-xl bg-[#0a0a0a] text-white flex items-center justify-center mb-5">
-                    <i data-lucide="user-plus" class="w-5 h-5"></i>
-                </div>
+        <ol class="steps-timeline lg:col-span-7 relative ps-10 list-none m-0">
+            <li class="step-item relative pb-14">
+                <span class="step-dot absolute -start-10 top-1.5 w-6 h-6 rounded-full border-2 border-[#0a0a0a] bg-white flex items-center justify-center" aria-hidden="true">
+                    <span class="step-core w-2 h-2 rounded-full bg-[#0a0a0a]"></span>
+                </span>
+                <span class="step-seg absolute -start-7 top-8 -bottom-1.5 w-px bg-neutral-200" aria-hidden="true">
+                    <span class="step-fill absolute inset-0 bg-[#0a0a0a] origin-top"></span>
+                </span>
                 <div class="text-xs font-semibold text-neutral-400 mb-1">ÉTAPE 01</div>
-                <h3 class="text-xl font-semibold mb-2">Créez votre compte</h3>
-                <p class="text-sm text-neutral-600 font-light leading-relaxed max-w-md">
+                <h3 class="text-2xl sm:text-3xl font-semibold mb-2">Créez votre compte</h3>
+                <p class="text-sm sm:text-base text-neutral-600 font-light leading-relaxed max-w-lg">
                     Inscrivez-vous en 30 secondes et enregistrez votre véhicule. Un QR Code unique et sécurisé est généré automatiquement.
                 </p>
-            </article>
+            </li>
 
-            <article class="stack-card p-8 rounded-3xl bg-white border border-neutral-200 shadow-lg flex flex-col justify-center">
-                <div class="w-12 h-12 rounded-xl bg-[#0a0a0a] text-white flex items-center justify-center mb-5">
-                    <i data-lucide="printer" class="w-5 h-5"></i>
-                </div>
+            <li class="step-item relative pb-14">
+                <span class="step-dot absolute -start-10 top-1.5 w-6 h-6 rounded-full border-2 border-[#0a0a0a] bg-white flex items-center justify-center" aria-hidden="true">
+                    <span class="step-core w-2 h-2 rounded-full bg-[#0a0a0a]"></span>
+                </span>
+                <span class="step-seg absolute -start-7 top-8 -bottom-1.5 w-px bg-neutral-200" aria-hidden="true">
+                    <span class="step-fill absolute inset-0 bg-[#0a0a0a] origin-top"></span>
+                </span>
                 <div class="text-xs font-semibold text-neutral-400 mb-1">ÉTAPE 02</div>
-                <h3 class="text-xl font-semibold mb-2">Imprimez et collez</h3>
-                <p class="text-sm text-neutral-600 font-light leading-relaxed max-w-md">
+                <h3 class="text-2xl sm:text-3xl font-semibold mb-2">Imprimez et collez</h3>
+                <p class="text-sm sm:text-base text-neutral-600 font-light leading-relaxed max-w-lg">
                     Téléchargez votre vignette prête à imprimer et placez-la à l'intérieur de votre pare-brise ou sur votre tableau de bord.
                 </p>
-            </article>
+            </li>
 
-            <article class="stack-card p-8 rounded-3xl bg-white border border-neutral-200 shadow-lg flex flex-col justify-center">
-                <div class="w-12 h-12 rounded-xl bg-[#0a0a0a] text-white flex items-center justify-center mb-5">
-                    <i data-lucide="message-circle-warning" class="w-5 h-5"></i>
-                </div>
+            <li class="step-item relative">
+                <span class="step-dot absolute -start-10 top-1.5 w-6 h-6 rounded-full border-2 border-[#0a0a0a] bg-white flex items-center justify-center" aria-hidden="true">
+                    <span class="step-core w-2 h-2 rounded-full bg-[#0a0a0a]"></span>
+                </span>
                 <div class="text-xs font-semibold text-neutral-400 mb-1">ÉTAPE 03</div>
-                <h3 class="text-xl font-semibold mb-2">Recevez les alertes</h3>
-                <p class="text-sm text-neutral-600 font-light leading-relaxed max-w-md">
+                <h3 class="text-2xl sm:text-3xl font-semibold mb-2">Recevez les alertes</h3>
+                <p class="text-sm sm:text-base text-neutral-600 font-light leading-relaxed max-w-lg">
                     Dès qu'un passant scanne le code et sélectionne un motif, vous êtes notifié en temps réel et pouvez échanger via le chat anonyme.
                 </p>
-            </article>
-        </div>
+            </li>
+        </ol>
     </div>
 </section>
 
@@ -302,8 +297,8 @@
     </div>
 </section>
 
-<!-- ==================== 4. AVANTAGES (épinglé + défilement horizontal 3D) ==================== -->
-<section id="avantages" class="h-section pin-screen py-20 lg:py-0 bg-white">
+<!-- ==================== 4. AVANTAGES (grille de cartes) ==================== -->
+<section id="avantages" class="h-section py-20 lg:py-24 bg-white">
     <div class="h-header w-full max-w-6xl mx-auto px-6 mb-14">
         <div class="max-w-2xl">
             <span class="text-xs font-semibold uppercase tracking-widest text-neutral-400">Pourquoi Nbehni</span>
@@ -450,7 +445,8 @@
 </section>
 
 @section Scripts {
-    <script src="~/lib/gsap/gsap.min.js" defer></script>
-    <script src="~/lib/gsap/ScrollTrigger.min.js" defer></script>
+    <!-- GSAP : utilisé uniquement par la section "Opérationnel en 3 étapes" -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
     <script src="~/js/home.js" defer asp-append-version="true"></script>
 }
