@@ -1,0 +1,133 @@
+@model EzzitMustapha_MVC.Models.AdminDashboardViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    ViewData["Title"] = "Tableau de bord";
+    ViewData["ActiveNav"] = "admin-dashboard";
+
+    string waitingText = "";
+    if (Model.OldestPendingAt.HasValue)
+    {
+        var waited = DateTime.UtcNow - Model.OldestPendingAt.Value;
+        waitingText = waited.TotalDays >= 1 ? $"{(int)waited.TotalDays} j"
+                    : waited.TotalHours >= 1 ? $"{(int)waited.TotalHours} h"
+                    : $"{Math.Max(1, (int)waited.TotalMinutes)} min";
+    }
+
+    var vehicleCards = new[]
+    {
+        (Status: VerificationStatus.Pending,  Label: "En attente", Icon: "clock",        Count: Model.PendingCount,  Tone: "bg-amber-50 text-amber-700"),
+        (Status: VerificationStatus.Verified, Label: "Validés",    Icon: "check-circle", Count: Model.VerifiedCount, Tone: "bg-emerald-50 text-emerald-700"),
+        (Status: VerificationStatus.Rejected, Label: "Refusés",    Icon: "x-circle",     Count: Model.RejectedCount, Tone: "bg-[#fef3f2] text-[#d92d20]")
+    };
+}
+
+<!-- ==================== EN-TÊTE ==================== -->
+<div class="mb-8">
+    <h1 class="text-2xl sm:text-3xl font-semibold text-[#0a0a0a] mb-1.5">Bonjour @Model.FirstName</h1>
+    <p class="text-neutral-500 text-sm sm:text-base font-light">
+        @(Model.IsAdmin
+            ? "Vue d'ensemble de la plateforme : vérifications de véhicules et comptes utilisateurs."
+            : "Vue d'ensemble des vérifications de véhicules à traiter.")
+    </p>
+</div>
+
+<div class="space-y-6">
+
+    <!-- ==================== VÉHICULES (ADMIN + MODÉRATEUR) ==================== -->
+    <section aria-labelledby="vehStatsTitle">
+        <h2 id="vehStatsTitle" class="text-sm font-semibold text-neutral-500 uppercase tracking-wide mb-3">Vérification des véhicules</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            @foreach (var card in vehicleCards)
+            {
+                <a asp-controller="AdminVehicles" asp-action="Index" asp-route-status="@card.Status"
+                   class="bg-white border border-neutral-200 rounded-3xl p-5 flex items-center gap-4 hover:border-neutral-300 hover:shadow-sm transition">
+                    <span class="w-11 h-11 rounded-2xl @card.Tone inline-flex items-center justify-center shrink-0">
+                        <i data-lucide="@card.Icon" class="w-5 h-5"></i>
+                    </span>
+                    <span>
+                        <span class="block text-2xl font-semibold text-[#0a0a0a]">@card.Count</span>
+                        <span class="block text-sm text-neutral-500">@card.Label</span>
+                    </span>
+                </a>
+            }
+        </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ==================== FILE D'ATTENTE ==================== -->
+        <section class="@(Model.IsAdmin ? "lg:col-span-8" : "lg:col-span-12") bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8" aria-labelledby="queueTitle">
+            <div class="flex items-center justify-between gap-4 mb-5">
+                <div>
+                    <h2 id="queueTitle" class="text-lg font-semibold text-[#0a0a0a]">À traiter en priorité</h2>
+                    @if (Model.OldestPendingAt.HasValue)
+                    {
+                        <p class="text-sm text-neutral-500 font-light mt-0.5 flex items-center gap-1.5">
+                            <i data-lucide="hourglass" class="w-3.5 h-3.5"></i>La plus ancienne attend depuis @waitingText
+                        </p>
+                    }
+                </div>
+                @if (Model.PendingCount > 0)
+                {
+                    <a asp-controller="AdminVehicles" asp-action="Index"
+                       class="text-xs font-medium text-neutral-600 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition shrink-0">
+                        Tout voir (@Model.PendingCount)<i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </a>
+                }
+            </div>
+
+            @if (Model.OldestPending.Count == 0)
+            {
+                <div class="rounded-2xl bg-neutral-50 border border-neutral-200 p-8 text-center text-sm text-neutral-500">
+                    <i data-lucide="check-check" class="w-7 h-7 mx-auto mb-2 text-emerald-600"></i>
+                    Aucune carte grise en attente. Tout est à jour.
+                </div>
+            }
+            else
+            {
+                <ul class="divide-y divide-neutral-100">
+                    @foreach (var v in Model.OldestPending)
+                    {
+                        <li class="py-3.5 flex items-center justify-between gap-4">
+                            <div class="min-w-0">
+                                <p class="text-sm font-medium text-[#0a0a0a] truncate">@v.Brand @v.Model · <span dir="ltr" class="font-mono">@v.LicensePlate</span></p>
+                                <p class="text-xs text-neutral-500 truncate">
+                                    @v.OwnerName · envoyée le @(v.SubmittedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")
+                                </p>
+                            </div>
+                            <a asp-controller="AdminVehicles" asp-action="Review" asp-route-id="@v.Id"
+                               class="px-3.5 py-2 rounded-xl text-xs font-medium bg-[#0a0a0a] text-white hover:bg-neutral-800 inline-flex items-center gap-1.5 transition shrink-0">
+                                Examiner<i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <!-- ==================== COMPTES (ADMIN UNIQUEMENT) ==================== -->
+        @if (Model.IsAdmin)
+        {
+            <section class="lg:col-span-4 bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8" aria-labelledby="usersTitle">
+                <h2 id="usersTitle" class="text-lg font-semibold text-[#0a0a0a] mb-5 flex items-center gap-2">
+                    <i data-lucide="users" class="w-4 h-4"></i>Comptes
+                </h2>
+                <dl class="space-y-3 text-sm">
+                    <div class="flex items-center justify-between p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80">
+                        <dt class="text-neutral-500">Utilisateurs</dt>
+                        <dd class="font-semibold text-[#0a0a0a]">@Model.UserCount</dd>
+                    </div>
+                    <div class="flex items-center justify-between p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80">
+                        <dt class="text-neutral-500">Admins et modérateurs</dt>
+                        <dd class="font-semibold text-[#0a0a0a]">@Model.StaffCount</dd>
+                    </div>
+                    <div class="flex items-center justify-between p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80">
+                        <dt class="text-neutral-500 flex items-center gap-1.5"><i data-lucide="ban" class="w-3.5 h-3.5"></i>Comptes bloqués</dt>
+                        <dd class="font-semibold text-[#0a0a0a]">@Model.BlockedUserCount</dd>
+                    </div>
+                </dl>
+                <p class="text-xs text-neutral-400 mt-4">La gestion des comptes arrive dans une prochaine étape.</p>
+            </section>
+        }
+    </div>
+</div>

@@ -1,0 +1,155 @@
+@model EzzitMustapha_MVC.Models.NotificationListViewModel
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = "Notifications";
+    ViewData["ActiveNav"] = "notifications";
+
+    var tabs = new (bool Unread, string Label, string Icon, int Count)[]
+    {
+        (false, "Toutes",   "inbox",     Model.AllCount),
+        (true,  "Non lues", "bell-dot",  Model.UnreadCount)
+    };
+
+    const string pillOn = "bg-[#0a0a0a] text-white border-[#0a0a0a]";
+    const string pillOff = "bg-white text-neutral-600 border-neutral-200 hover:text-[#0a0a0a] hover:border-neutral-300";
+}
+
+<div class="w-full space-y-6">
+
+    <!-- ==================== EN-TÊTE ==================== -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-[#0a0a0a]">Notifications</h1>
+            <p class="text-sm text-neutral-500 font-light mt-0.5">
+                Nouvelles alertes et décisions sur vos véhicules. Les alertes urgentes vous sont aussi envoyées par e-mail.
+            </p>
+        </div>
+        @if (Model.UnreadCount > 0)
+        {
+            <form asp-action="MarkAllRead" method="post" class="self-start sm:self-auto">
+                <button type="submit"
+                        class="px-3.5 py-2 rounded-xl text-sm font-medium border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-2 transition">
+                    <i data-lucide="check-check" class="w-4 h-4"></i>Tout marquer comme lu
+                </button>
+            </form>
+        }
+    </div>
+
+    <!-- ==================== FILTRES ==================== -->
+    <nav class="flex flex-wrap gap-2" aria-label="Filtrer les notifications">
+        @foreach (var tab in tabs)
+        {
+            bool active = tab.Unread == Model.UnreadOnly;
+            <a asp-action="Index" asp-route-unread="@(tab.Unread ? "true" : null)"
+               aria-current="@(active ? "page" : null)"
+               class="px-3.5 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border transition @(active ? pillOn : pillOff)">
+                <i data-lucide="@tab.Icon" class="w-4 h-4"></i>
+                <span>@tab.Label</span>
+                <span class="text-xs font-semibold px-1.5 py-0.5 rounded-md @(active ? "bg-white/15" : "bg-neutral-100 text-neutral-500")">@tab.Count</span>
+            </a>
+        }
+    </nav>
+
+    <!-- ==================== LISTE ==================== -->
+    @if (Model.Items.Count == 0)
+    {
+        <section class="bg-white border border-neutral-200 rounded-3xl p-10 text-center">
+            <span class="w-14 h-14 rounded-2xl bg-neutral-100 text-neutral-500 inline-flex items-center justify-center mb-4">
+                <i data-lucide="bell-off" class="w-7 h-7"></i>
+            </span>
+            <h2 class="text-base font-semibold text-[#0a0a0a]">@(Model.UnreadOnly ? "Tout est lu" : "Aucune notification")</h2>
+            <p class="text-sm text-neutral-500 font-light mt-1">
+                @(Model.UnreadOnly ? "Vous êtes à jour." : "Vous serez prévenu ici dès qu'une personne vous enverra une alerte.")
+            </p>
+        </section>
+    }
+    else
+    {
+        <ul class="bg-white border border-neutral-200 rounded-3xl divide-y divide-neutral-100 overflow-hidden" aria-label="Notifications">
+            @foreach (var n in Model.Items)
+            {
+                <li class="flex items-start gap-3 sm:gap-4 p-4 sm:p-5 @(n.IsRead ? "" : "bg-neutral-50/80")">
+                    <span class="w-10 h-10 rounded-xl @(n.IsRead ? "bg-neutral-100 text-neutral-500" : "bg-[#0a0a0a] text-white") inline-flex items-center justify-center shrink-0">
+                        <i data-lucide="@n.Icon" class="w-4 h-4"></i>
+                    </span>
+
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if (n.HasTarget)
+                            {
+                                <a asp-action="Open" asp-route-id="@n.Id" class="text-sm font-semibold text-[#0a0a0a] hover:underline underline-offset-2">@n.Title</a>
+                            }
+                            else
+                            {
+                                <span class="text-sm font-semibold text-[#0a0a0a]">@n.Title</span>
+                            }
+                            @if (!n.IsRead)
+                            {
+                                <span class="w-2 h-2 rounded-full bg-[#d92d20]" aria-hidden="true"></span>
+                                <span class="sr-only">(non lue)</span>
+                            }
+                        </div>
+                        <p class="text-sm text-neutral-600 font-light mt-0.5">@n.Body</p>
+                        <p class="text-xs text-neutral-400 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span>@n.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")</span>
+                            @if (n.SentByEmail)
+                            {
+                                <span class="inline-flex items-center gap-1"><i data-lucide="mail" class="w-3 h-3"></i>Aussi envoyée par e-mail</span>
+                            }
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
+                        @if (!n.IsRead)
+                        {
+                            <form asp-action="MarkRead" asp-route-id="@n.Id" asp-route-unread="@Model.UnreadOnly" asp-route-page="@Model.Page" method="post">
+                                <button type="submit" title="Marquer comme lue" aria-label="Marquer comme lue"
+                                        class="p-2 rounded-lg text-neutral-500 hover:text-[#0a0a0a] hover:bg-neutral-100 transition">
+                                    <i data-lucide="check" class="w-4 h-4"></i>
+                                </button>
+                            </form>
+                        }
+                        <form asp-action="Delete" asp-route-id="@n.Id" asp-route-unread="@Model.UnreadOnly" asp-route-page="@Model.Page" method="post"
+                              data-confirm="Cette notification sera retirée de la liste. L'alerte elle-même reste disponible."
+                              data-confirm-title="Supprimer la notification ?" data-confirm-ok="Supprimer" data-confirm-tone="danger">
+                            <button type="submit" title="Supprimer" aria-label="Supprimer"
+                                    class="p-2 rounded-lg text-neutral-500 hover:text-[#d92d20] hover:bg-[#fef3f2] transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </form>
+                        @if (n.HasTarget)
+                        {
+                            <a asp-action="Open" asp-route-id="@n.Id" title="Ouvrir" aria-label="Ouvrir"
+                               class="p-2 rounded-lg text-neutral-400 hover:text-[#0a0a0a] hover:bg-neutral-100 transition">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </a>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="flex items-center justify-between gap-3 text-sm" aria-label="Pagination">
+                <span class="text-neutral-500">Page @Model.Page sur @Model.TotalPages · @Model.TotalCount notification(s)</span>
+                <div class="flex gap-2">
+                    @if (Model.Page > 1)
+                    {
+                        <a asp-action="Index" asp-route-unread="@(Model.UnreadOnly ? "true" : null)" asp-route-page="@(Model.Page - 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>Précédente
+                        </a>
+                    }
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <a asp-action="Index" asp-route-unread="@(Model.UnreadOnly ? "true" : null)" asp-route-page="@(Model.Page + 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            Suivante<i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </a>
+                    }
+                </div>
+            </nav>
+        }
+    }
+</div>

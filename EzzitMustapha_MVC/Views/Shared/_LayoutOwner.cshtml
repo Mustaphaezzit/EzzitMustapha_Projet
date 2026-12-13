@@ -1,0 +1,381 @@
+﻿@using System.Security.Claims
+@using EzzitMustapha_MVC.Entities.Enums
+@inject EzzitMustapha_MVC.Data.MyDbContext LayoutDb
+@inject EzzitMustapha_MVC.Services.ConversationService LayoutConversations
+@{
+    var activeNav = ViewData["ActiveNav"] as string ?? "";
+
+    // Badge du menu : alertes jamais ouvertes sur les véhicules de l'utilisateur
+    int newAlertCount = 0;
+    int unreadNotificationCount = 0;
+    int unreadMessageCount = 0;
+    if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var layoutUserId))
+    {
+        newAlertCount = LayoutDb.VehicleAlerts.Count(a => a.Vehicle.OwnerId == layoutUserId
+                                                          && !a.Vehicle.IsDeleted && !a.IsDeleted
+                                                          && a.ModerationStatus == ModerationStatus.Visible
+                                                          && a.Status == AlertStatus.New);
+        unreadNotificationCount = LayoutDb.Notifications.Count(n => n.UserId == layoutUserId && !n.IsDeleted && !n.IsRead);
+        unreadMessageCount = LayoutConversations.UnreadCount(layoutUserId);
+    }
+    bool bellActive = activeNav == "notifications";
+    bool messagesActive = activeNav == "messages";
+    var pageTitle = ViewData["Title"] as string ?? "Espace propriétaire";
+    var fullName = User.Identity?.Name ?? "";
+    var initial = fullName.Trim().Length > 0 ? char.ToUpperInvariant(fullName.Trim()[0]).ToString() : "?";
+
+    var navItems = new[]
+    {
+        (Key: "dashboard", Controller: "Dashboard", Action: "Index", Icon: "layout-dashboard", Label: "Tableau de bord", Soon: false),
+        (Key: "vehicles",  Controller: "Vehicles",  Action: "Index", Icon: "car",              Label: "Mes véhicules",   Soon: false),
+        (Key: "alerts",    Controller: "Alerts",    Action: "Index", Icon: "bell",             Label: "Alertes",         Soon: false),
+        (Key: "profile",   Controller: "",          Action: "",      Icon: "user",             Label: "Profil",          Soon: true)
+    };
+
+    string NavClass(string key) => key == activeNav
+        ? "bg-[#0a0a0a] text-white shadow-sm"
+        : "text-neutral-600 hover:text-[#0a0a0a] hover:bg-neutral-100";
+}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>@pageTitle — Nbehni</title>
+
+    <link rel="icon" type="image/svg+xml" href="~/images/logo/logo.svg" />
+    <link rel="alternate icon" type="image/png" href="~/images/logo/logo.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            sans: ['Poppins', 'system-ui', '-apple-system', 'Segoe UI', 'Arial', 'sans-serif'],
+                        }
+                    }
+                }
+            }
+    </script>
+
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+            .validation-summary-errors ul {
+                list-style: none;
+            }
+
+            .validation-summary-valid {
+                display: none;
+            }
+
+            .error-msg:empty {
+                display: none;
+            }
+
+            input.invalid,
+            input.input-validation-error,
+            select.input-validation-error,
+            textarea.input-validation-error {
+                border-color: #d92d20 !important;
+                background-color: #fffafa !important;
+            }
+    </style>
+
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="font-sans min-h-screen bg-neutral-50 text-[#0a0a0a] antialiased">
+
+    <a href="#contenu" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:bg-white focus:px-4 focus:py-2 focus:rounded-lg focus:shadow">
+        Aller au contenu
+    </a>
+
+    <!-- ==================== OVERLAY MOBILE ==================== -->
+    <div id="sidebarOverlay" class="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs hidden lg:hidden transition-opacity"></div>
+
+    <!-- ==================== SIDEBAR (FIXE DESKTOP / TIROIR MOBILE) ==================== -->
+    <aside id="ownerSidebar"
+           class="fixed inset-y-0 start-0 z-50 w-64 bg-white border-e border-neutral-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out"
+           aria-label="Menu latéral propriétaire">
+
+        <!-- Logo centré sur desktop + bouton fermer mobile -->
+        <div class="h-16 px-5 flex items-center justify-between lg:justify-center border-b border-neutral-100 shrink-0">
+            <a asp-controller="Dashboard" asp-action="Index" class="inline-flex items-center justify-center" aria-label="Nbehni — Tableau de bord">
+                <img src="~/images/logo/logo.svg" alt="Nbehni" class="h-8 w-auto object-contain" asp-append-version="true" />
+            </a>
+
+            <button type="button" id="closeSidebarBtn" aria-label="Fermer le menu"
+                    class="lg:hidden p-2 rounded-xl text-neutral-500 hover:text-[#0a0a0a] hover:bg-neutral-100 transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Navigation principale -->
+        <div class="flex-1 overflow-y-auto px-3.5 py-5 space-y-6">
+            <div>
+                <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                    Espace propriétaire
+                </div>
+                <nav class="flex flex-col gap-1 text-sm font-medium" aria-label="Navigation principale">
+                    @foreach (var item in navItems)
+                    {
+                        if (item.Soon)
+                        {
+                            <span class="px-3.5 py-2.5 rounded-xl text-neutral-400 cursor-not-allowed flex items-center justify-between gap-2" title="Bientôt disponible">
+                                <span class="inline-flex items-center gap-3">
+                                    <i data-lucide="@item.Icon" class="w-4 h-4"></i>
+                                    <span>@item.Label</span>
+                                </span>
+                                <span class="text-[10px] font-semibold uppercase tracking-wide bg-neutral-100 text-neutral-500 px-1.5 py-0.5 rounded-md">Bientôt</span>
+                            </span>
+                        }
+                        else
+                        {
+                            <a asp-controller="@item.Controller" asp-action="@item.Action"
+                               aria-current="@(item.Key == activeNav ? "page" : null)"
+                               class="px-3.5 py-2.5 rounded-xl flex items-center gap-3 transition @NavClass(item.Key)">
+                                <i data-lucide="@item.Icon" class="w-4 h-4"></i>
+                                <span>@item.Label</span>
+                                @if (item.Key == "alerts" && newAlertCount > 0)
+                                {
+                                    <span class="ms-auto min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center @(item.Key == activeNav ? "bg-white text-[#0a0a0a]" : "bg-[#d92d20] text-white")"
+                                          aria-label="@newAlertCount nouvelle(s) alerte(s)">@(newAlertCount > 99 ? "99+" : newAlertCount.ToString())</span>
+                                }
+                            </a>
+                        }
+                    }
+                </nav>
+            </div>
+        </div>
+
+        <!-- Bas de sidebar : Administration (Admin/Moderator) + vitrine publique -->
+        <div class="p-3.5 border-t border-neutral-100 shrink-0 space-y-1">
+            @if (User.IsInRole("Admin") || User.IsInRole("Moderator"))
+            {
+                <a asp-controller="AdminDashboard" asp-action="Index"
+                   class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-neutral-600 hover:text-[#0a0a0a] hover:bg-neutral-100 flex items-center gap-3 transition">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span>Administration</span>
+                </a>
+            }
+            <a asp-controller="Home" asp-action="Index"
+               class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-neutral-600 hover:text-[#0a0a0a] hover:bg-neutral-100 flex items-center justify-between transition group">
+                <span class="inline-flex items-center gap-3">
+                    <i data-lucide="globe" class="w-4 h-4"></i>
+                    <span>Site public</span>
+                </span>
+                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-neutral-400 group-hover:text-[#0a0a0a] transition"></i>
+            </a>
+        </div>
+    </aside>
+
+    <!-- ==================== ZONE PRINCIPALE (DÉCALÉE DE w-64 SUR DESKTOP) ==================== -->
+    <div class="lg:ps-64 min-h-screen flex flex-col">
+
+        <!-- NAVBAR SUPÉRIEURE (DESKTOP + MOBILE) -->
+        <header class="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-neutral-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+
+            <!-- Gauche : Bouton burger (mobile) + Titre de la page (desktop) -->
+            <div class="flex items-center gap-3 min-w-0">
+                <button type="button" id="openSidebarBtn" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="ownerSidebar"
+                        class="lg:hidden p-2 -ms-2 rounded-xl text-neutral-700 hover:bg-neutral-100 transition">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+
+                <a asp-controller="Dashboard" asp-action="Index" class="lg:hidden shrink-0" aria-label="Nbehni — Tableau de bord">
+                    <img src="~/images/logo/logo.svg" alt="Nbehni" class="h-7 w-auto object-contain" asp-append-version="true" />
+                </a>
+
+                <span class="hidden lg:inline-block text-sm font-medium text-neutral-500 truncate">
+                    @pageTitle
+                </span>
+            </div>
+
+            <!-- Droite : Cloche + Profil utilisateur + Déconnexion -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <a asp-controller="Messages" asp-action="Index" id="messagesIcon"
+                   aria-current="@(messagesActive ? "page" : null)"
+                   aria-label="Messages@(unreadMessageCount > 0 ? $" : {unreadMessageCount} non lu(s)" : "")"
+                   title="Messages"
+                   class="relative p-2 rounded-xl border transition @(messagesActive ? "bg-[#0a0a0a] text-white border-[#0a0a0a]" : "text-neutral-600 border-transparent hover:text-[#0a0a0a] hover:bg-neutral-100")">
+                    <i data-lucide="message-circle" class="w-5 h-5"></i>
+                    <span id="messagesBadge"
+                          class="absolute -top-1 -end-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#d92d20] text-white text-[10px] font-semibold inline-flex items-center justify-center ring-2 ring-white @(unreadMessageCount > 0 ? "" : "hidden")"
+                          aria-hidden="true">@(unreadMessageCount > 99 ? "99+" : unreadMessageCount.ToString())</span>
+                </a>
+
+                <a asp-controller="Notifications" asp-action="Index" id="notificationBell"
+                   aria-current="@(bellActive ? "page" : null)"
+                   aria-label="Notifications@(unreadNotificationCount > 0 ? $" : {unreadNotificationCount} non lue(s)" : "")"
+                   title="Notifications"
+                   class="relative p-2 rounded-xl border transition @(bellActive ? "bg-[#0a0a0a] text-white border-[#0a0a0a]" : "text-neutral-600 border-transparent hover:text-[#0a0a0a] hover:bg-neutral-100")">
+                    <i data-lucide="bell" class="w-5 h-5"></i>
+                    <span id="notificationBadge"
+                          class="absolute -top-1 -end-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#d92d20] text-white text-[10px] font-semibold inline-flex items-center justify-center ring-2 ring-white @(unreadNotificationCount > 0 ? "" : "hidden")"
+                          data-count="@unreadNotificationCount" aria-hidden="true">@(unreadNotificationCount > 99 ? "99+" : unreadNotificationCount.ToString())</span>
+                </a>
+
+                <div class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200/80">
+                    <span class="w-7 h-7 rounded-full bg-[#0a0a0a] text-white text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                        @initial
+                    </span>
+                    <span class="hidden sm:inline-block text-xs font-medium text-[#0a0a0a] max-w-[160px] truncate">
+                        @fullName
+                    </span>
+                </div>
+
+                <form asp-controller="Auth" asp-action="Logout" method="post" class="inline">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" title="Se déconnecter" aria-label="Se déconnecter"
+                            class="px-3 py-2 rounded-xl text-xs font-medium text-neutral-600 hover:text-[#d92d20] hover:bg-[#fef3f2] border border-transparent hover:border-[#fecdca] inline-flex items-center gap-2 transition">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span class="hidden md:inline">Déconnexion</span>
+                    </button>
+                </form>
+            </div>
+        </header>
+
+        <!-- Contenu de la page (pleine largeur) -->
+        <main id="contenu" class="flex-1 w-full px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
+            @RenderBody()
+        </main>
+
+        <!-- Footer discret (pleine largeur) -->
+        <footer class="border-t border-neutral-200/80 bg-white mt-auto">
+            <div class="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-neutral-400">
+                <span>&copy; @DateTime.UtcNow.Year Nbehni. Tous droits réservés.</span>
+                <span class="inline-flex items-center gap-1.5">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5 text-neutral-500"></i>
+                    Vos données ne sont jamais montrées aux personnes qui scannent votre QR Code
+                </span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Fenêtre de confirmation commune (formulaires avec data-confirm) -->
+    <partial name="_ConfirmModal" />
+
+    <script>
+            lucide.createIcons();
+
+            (function () {
+                const sidebar = document.getElementById('ownerSidebar');
+                const overlay = document.getElementById('sidebarOverlay');
+                const openBtn = document.getElementById('openSidebarBtn');
+                const closeBtn = document.getElementById('closeSidebarBtn');
+                if (!sidebar || !overlay) return;
+
+                function toggleSidebar(open) {
+                    sidebar.classList.toggle('-translate-x-full', !open);
+                    overlay.classList.toggle('hidden', !open);
+                    if (openBtn) openBtn.setAttribute('aria-expanded', String(open));
+                    document.body.classList.toggle('overflow-hidden', open);
+                }
+
+                if (openBtn) openBtn.addEventListener('click', () => toggleSidebar(true));
+                if (closeBtn) closeBtn.addEventListener('click', () => toggleSidebar(false));
+                overlay.addEventListener('click', () => toggleSidebar(false));
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') toggleSidebar(false);
+                });
+            })();
+    </script>
+
+    <partial name="_ToastContainer" />
+
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script>
+        // Cloche en temps réel : SignalR pousse le nouveau compteur dès qu'une notification est créée.
+        // Secours : si SignalR est indisponible (CDN bloqué, connexion coupée), on interroge le compteur toutes les 60 s.
+        (function () {
+            const bell = document.getElementById('notificationBell');
+            const badge = document.getElementById('notificationBadge');
+            const msgIcon = document.getElementById('messagesIcon');
+            const msgBadge = document.getElementById('messagesBadge');
+            if (!bell || !badge) return;
+
+            const countUrl = '@Url.Action("UnreadCount", "Notifications")';
+            const hubUrl = '@Url.Content("~/hubs/notifications")';
+            let last = parseInt(badge.dataset.count || '0', 10);
+            let pollTimer = null;
+            let live = false;
+
+            function render(count) {
+                badge.textContent = count > 99 ? '99+' : String(count);
+                badge.classList.toggle('hidden', count === 0);
+                bell.setAttribute('aria-label', count > 0 ? 'Notifications : ' + count + ' non lue(s)' : 'Notifications');
+            }
+
+            // Icône Messages : compteur + événement pour la page de conversation ouverte
+            let lastMessages = msgBadge ? parseInt(msgBadge.textContent || '0', 10) || 0 : 0;
+            function renderMessages(count) {
+                if (!msgBadge) return;
+                msgBadge.textContent = count > 99 ? '99+' : String(count);
+                msgBadge.classList.toggle('hidden', count === 0);
+                msgIcon.setAttribute('aria-label', count > 0 ? 'Messages : ' + count + ' non lu(s)' : 'Messages');
+                if (count > lastMessages) document.dispatchEvent(new CustomEvent('nbehni:messages'));
+                lastMessages = count;
+            }
+
+            function update(count, title) {
+                if (count > last && window.NbehniToast) {
+                    window.NbehniToast.info(title || ('Vous avez ' + (count - last) + ' nouvelle(s) notification(s).'), 'Nouvelle notification');
+                }
+                last = count;
+                render(count);
+            }
+
+            // ----- Secours : interrogation périodique -----
+            function refresh() {
+                fetch(countUrl, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                    .then(function (r) { return r.ok && (r.headers.get('content-type') || '').indexOf('json') !== -1 ? r.json() : null; })
+                    .then(function (data) {
+                        if (!data) return;
+                        if (typeof data.count === 'number') update(data.count);
+                        if (typeof data.messages === 'number') renderMessages(data.messages);
+                    })
+                    .catch(function () { /* réseau indisponible : on réessaiera */ });
+            }
+            function startPolling() { if (!pollTimer && !live && !document.hidden) pollTimer = setInterval(refresh, 60000); }
+            function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
+
+            document.addEventListener('visibilitychange', function () {
+                if (document.hidden) { stopPolling(); }
+                else { refresh(); startPolling(); }   // resynchronise au retour sur l'onglet
+            });
+
+            // ----- Temps réel -----
+            if (!window.signalR) { startPolling(); return; }
+
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl(hubUrl)
+                .withAutomaticReconnect()
+                .configureLogging(signalR.LogLevel.None)
+                .build();
+
+            connection.on('notification', function (data) {
+                if (data && typeof data.count === 'number') update(data.count, data.title);
+            });
+            connection.on('messages', function (data) {
+                if (data && typeof data.count === 'number') renderMessages(data.count);
+            });
+
+            function goLive() { live = true; stopPolling(); }
+            function goOffline() { live = false; startPolling(); }
+
+            connection.onreconnecting(goOffline);
+            connection.onreconnected(function () { goLive(); refresh(); });   // rattrape ce qui a été manqué
+            connection.onclose(goOffline);
+
+            connection.start().then(goLive).catch(goOffline);
+        })();
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

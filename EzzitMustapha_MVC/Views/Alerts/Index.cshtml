@@ -1,0 +1,190 @@
+@model EzzitMustapha_MVC.Models.AlertListViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = "Alertes";
+    ViewData["ActiveNav"] = "alerts";
+
+    bool hasFilter = Model.VehicleId.HasValue || Model.Status.HasValue || Model.Urgency.HasValue;
+
+    var statusTabs = new (AlertStatus? Status, string Label, string Icon, int Count)[]
+    {
+        (null,                      "Toutes",          "inbox",        Model.CountAll),
+        (AlertStatus.New,           "Nouvelles",       "sparkles",     Model.CountFor(AlertStatus.New)),
+        (AlertStatus.Seen,          "Vues",            "eye",          Model.CountFor(AlertStatus.Seen)),
+        (AlertStatus.Acknowledged,  "Prises en compte","thumbs-up",    Model.CountFor(AlertStatus.Acknowledged)),
+        (AlertStatus.Resolved,      "Résolues",        "check-circle", Model.CountFor(AlertStatus.Resolved)),
+        (AlertStatus.Spam,          "Abus signalés",   "flag",         Model.CountFor(AlertStatus.Spam))
+    };
+
+    var urgencyOptions = new AlertUrgency?[] { null, AlertUrgency.Critical, AlertUrgency.High, AlertUrgency.Medium, AlertUrgency.Low };
+
+    const string pillOn = "bg-[#0a0a0a] text-white border-[#0a0a0a]";
+    const string pillOff = "bg-white text-neutral-600 border-neutral-200 hover:text-[#0a0a0a] hover:border-neutral-300";
+}
+
+<div class="w-full space-y-6">
+
+    <!-- ==================== EN-TÊTE ==================== -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-[#0a0a0a]">Alertes reçues</h1>
+            <p class="text-sm text-neutral-500 font-light mt-0.5">
+                Les messages envoyés par les personnes qui ont scanné vos vignettes. Leur identité, comme la vôtre, reste cachée.
+            </p>
+        </div>
+        @if (Model.UnprocessedCount > 0)
+        {
+            <span class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-[#0a0a0a] text-white">
+                <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>@Model.UnprocessedCount à traiter
+            </span>
+        }
+    </div>
+
+    <!-- ==================== FILTRES PAR STATUT ==================== -->
+    <nav class="flex flex-wrap gap-2" aria-label="Filtrer par statut">
+        @foreach (var tab in statusTabs)
+        {
+            bool active = tab.Status == Model.Status;
+            <a asp-action="Index" asp-route-status="@tab.Status" asp-route-vehicleId="@Model.VehicleId" asp-route-urgency="@Model.Urgency"
+               aria-current="@(active ? "page" : null)"
+               class="px-3.5 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border transition @(active ? pillOn : pillOff)">
+                <i data-lucide="@tab.Icon" class="w-4 h-4"></i>
+                <span>@tab.Label</span>
+                <span class="text-xs font-semibold px-1.5 py-0.5 rounded-md @(active ? "bg-white/15" : "bg-neutral-100 text-neutral-500")">@tab.Count</span>
+            </a>
+        }
+    </nav>
+
+    <!-- ==================== FILTRES SECONDAIRES ==================== -->
+    <div class="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6 -mt-2">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer par urgence">
+            <span class="text-xs font-semibold text-neutral-500 me-1">Urgence</span>
+            @foreach (var u in urgencyOptions)
+            {
+                bool active = u == Model.Urgency;
+                var label = u.HasValue ? AlertDisplay.Urgency(u.Value).Label : "Toutes";
+                <a asp-action="Index" asp-route-urgency="@u" asp-route-status="@Model.Status" asp-route-vehicleId="@Model.VehicleId"
+                   aria-current="@(active ? "page" : null)"
+                   class="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition @(active ? pillOn : pillOff)">
+                    @if (u.HasValue)
+                    {
+                        <i data-lucide="@AlertDisplay.Urgency(u.Value).Icon" class="w-3.5 h-3.5"></i>
+                    }
+                    @label
+                </a>
+            }
+        </div>
+
+        @if (Model.Vehicles.Count > 1)
+        {
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer par véhicule">
+                <span class="text-xs font-semibold text-neutral-500 me-1">Véhicule</span>
+                <a asp-action="Index" asp-route-status="@Model.Status" asp-route-urgency="@Model.Urgency"
+                   aria-current="@(!Model.VehicleId.HasValue ? "page" : null)"
+                   class="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center border transition @(!Model.VehicleId.HasValue ? pillOn : pillOff)">Tous</a>
+                @foreach (var v in Model.Vehicles)
+                {
+                    bool active = Model.VehicleId == v.Id;
+                    <a asp-action="Index" asp-route-vehicleId="@v.Id" asp-route-status="@Model.Status" asp-route-urgency="@Model.Urgency"
+                       aria-current="@(active ? "page" : null)"
+                       class="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition @(active ? pillOn : pillOff)">
+                        <i data-lucide="car" class="w-3.5 h-3.5"></i>@v.Name
+                    </a>
+                }
+            </div>
+        }
+
+        @if (hasFilter)
+        {
+            <a asp-action="Index" class="lg:ms-auto self-start text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1 transition">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>Effacer les filtres
+            </a>
+        }
+    </div>
+
+    <!-- ==================== LISTE ==================== -->
+    @if (Model.Items.Count == 0)
+    {
+        <section class="bg-white border border-neutral-200 rounded-3xl p-10 text-center">
+            <span class="w-14 h-14 rounded-2xl bg-neutral-100 text-neutral-500 inline-flex items-center justify-center mb-4">
+                <i data-lucide="bell-off" class="w-7 h-7"></i>
+            </span>
+            <h2 class="text-base font-semibold text-[#0a0a0a]">@(hasFilter ? "Aucune alerte ne correspond à ces filtres" : "Aucune alerte pour le moment")</h2>
+            <p class="text-sm text-neutral-500 font-light mt-1">
+                @(hasFilter ? "Modifiez ou effacez les filtres." : "Quand quelqu'un scannera votre vignette pour vous prévenir, l'alerte apparaîtra ici.")
+            </p>
+        </section>
+    }
+    else
+    {
+        <ul class="space-y-3" aria-label="Alertes">
+            @foreach (var a in Model.Items)
+            {
+                var cat = AlertDisplay.Category(a.Category);
+                var urg = AlertDisplay.Urgency(a.Urgency);
+                var st = AlertDisplay.Status(a.Status);
+                bool isNew = a.Status == AlertStatus.New;
+
+                <li>
+                    <a asp-action="Details" asp-route-id="@a.Id"
+                       class="group bg-white border rounded-3xl p-4 sm:p-5 flex items-start sm:items-center gap-4 transition hover:shadow-sm @(isNew ? "border-[#0a0a0a]" : "border-neutral-200 hover:border-neutral-300")">
+                        <span class="w-12 h-12 rounded-2xl @(isNew ? "bg-[#0a0a0a] text-white" : "bg-neutral-100 text-neutral-700") inline-flex items-center justify-center shrink-0">
+                            <i data-lucide="@cat.Icon" class="w-5 h-5"></i>
+                        </span>
+
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-semibold text-[#0a0a0a]">@cat.Label</span>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border @urg.Classes">
+                                    <i data-lucide="@urg.Icon" class="w-3 h-3"></i>@urg.Label
+                                </span>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border @st.Classes">
+                                    <i data-lucide="@st.Icon" class="w-3 h-3"></i>@st.Label
+                                </span>
+                                @if (a.UnreadMessages > 0)
+                                {
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#d92d20] text-white">
+                                        <i data-lucide="message-circle" class="w-3 h-3"></i>@a.UnreadMessages nouveau(x) message(s)
+                                    </span>
+                                }
+                            </div>
+                            <p class="text-xs text-neutral-500 mt-1">
+                                @a.VehicleName · @a.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")
+                            </p>
+                            @if (!string.IsNullOrEmpty(a.MessagePreview))
+                            {
+                                <p class="text-sm text-neutral-600 font-light mt-1.5 truncate">« @a.MessagePreview »</p>
+                            }
+                        </div>
+
+                        <i data-lucide="chevron-right" class="w-5 h-5 text-neutral-300 group-hover:text-[#0a0a0a] shrink-0 self-center transition"></i>
+                    </a>
+                </li>
+            }
+        </ul>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="flex items-center justify-between gap-3 text-sm" aria-label="Pagination">
+                <span class="text-neutral-500">Page @Model.Page sur @Model.TotalPages · @Model.TotalCount alerte(s)</span>
+                <div class="flex gap-2">
+                    @if (Model.Page > 1)
+                    {
+                        <a asp-action="Index" asp-route-vehicleId="@Model.VehicleId" asp-route-status="@Model.Status" asp-route-urgency="@Model.Urgency" asp-route-page="@(Model.Page - 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>Précédente
+                        </a>
+                    }
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <a asp-action="Index" asp-route-vehicleId="@Model.VehicleId" asp-route-status="@Model.Status" asp-route-urgency="@Model.Urgency" asp-route-page="@(Model.Page + 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            Suivante<i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </a>
+                    }
+                </div>
+            </nav>
+        }
+    }
+</div>

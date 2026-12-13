@@ -1,0 +1,120 @@
+@*
+    Fenêtre de confirmation réutilisable (remplace window.confirm).
+    Utilisation : ajouter sur un <form> :
+        data-confirm="Message"                       (obligatoire)
+        data-confirm-title="Titre"                   (facultatif)
+        data-confirm-ok="Texte du bouton"            (facultatif, défaut « Confirmer »)
+        data-confirm-tone="danger|success|neutral"   (facultatif, défaut « neutral »)
+    Les textes sont insérés avec textContent : aucun HTML n'est interprété.
+*@
+<style>
+    #confirmModal::backdrop { background: rgba(10, 10, 10, 0.45); backdrop-filter: blur(2px); }
+    #confirmModal[open] { animation: nbehniModalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+    @@keyframes nbehniModalIn {
+        from { opacity: 0; transform: translateY(10px) scale(0.97); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+</style>
+
+<dialog id="confirmModal" aria-labelledby="confirmModalTitle" aria-describedby="confirmModalMessage"
+        class="w-[calc(100%-2rem)] max-w-md rounded-3xl border border-neutral-200 bg-white p-0 shadow-xl text-[#0a0a0a]">
+    <div class="p-6 sm:p-7">
+        <div class="flex items-start gap-4">
+            <span data-tone-icon="danger" class="hidden w-11 h-11 rounded-2xl bg-[#fef3f2] text-[#d92d20] items-center justify-center shrink-0" aria-hidden="true">
+                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </span>
+            <span data-tone-icon="success" class="hidden w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 items-center justify-center shrink-0" aria-hidden="true">
+                <i data-lucide="check-circle" class="w-5 h-5"></i>
+            </span>
+            <span data-tone-icon="neutral" class="hidden w-11 h-11 rounded-2xl bg-neutral-100 text-neutral-700 items-center justify-center shrink-0" aria-hidden="true">
+                <i data-lucide="help-circle" class="w-5 h-5"></i>
+            </span>
+
+            <div class="min-w-0 pt-0.5">
+                <h2 id="confirmModalTitle" class="text-base font-semibold">Confirmer l'action</h2>
+                <p id="confirmModalMessage" class="text-sm text-neutral-500 font-light mt-1.5 leading-relaxed"></p>
+            </div>
+        </div>
+
+        <div class="mt-7 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
+            <button type="button" id="confirmModalCancel"
+                    class="px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 hover:bg-neutral-100 transition">
+                Annuler
+            </button>
+            <button type="button" id="confirmModalOk"
+                    class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition inline-flex items-center justify-center gap-2">
+                Confirmer
+            </button>
+        </div>
+    </div>
+</dialog>
+
+<script>
+    (function () {
+        var modal = document.getElementById('confirmModal');
+        if (!modal || typeof modal.showModal !== 'function') return;   // très vieux navigateur : le formulaire part sans confirmation
+
+        var titleEl = document.getElementById('confirmModalTitle');
+        var messageEl = document.getElementById('confirmModalMessage');
+        var okBtn = document.getElementById('confirmModalOk');
+        var cancelBtn = document.getElementById('confirmModalCancel');
+
+        var okClasses = {
+            danger: 'bg-[#d92d20] hover:bg-[#b42318]',
+            success: 'bg-emerald-600 hover:bg-emerald-700',
+            neutral: 'bg-[#0a0a0a] hover:bg-neutral-800'
+        };
+        var pendingForm = null;
+
+        function open(form) {
+            var tone = okClasses[form.dataset.confirmTone] ? form.dataset.confirmTone : 'neutral';
+            pendingForm = form;
+
+            titleEl.textContent = form.dataset.confirmTitle || "Confirmer l'action";
+            messageEl.textContent = form.dataset.confirm;
+            okBtn.textContent = form.dataset.confirmOk || 'Confirmer';
+            okBtn.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition inline-flex items-center justify-center gap-2 ' + okClasses[tone];
+
+            modal.querySelectorAll('[data-tone-icon]').forEach(function (icon) {
+                var show = icon.dataset.toneIcon === tone;
+                icon.classList.toggle('hidden', !show);
+                icon.classList.toggle('inline-flex', show);
+            });
+
+            modal.showModal();
+            // Action destructive : le focus va sur « Annuler » (un Entrée réflexe ne confirme pas)
+            (tone === 'danger' ? cancelBtn : okBtn).focus();
+        }
+
+        function close() {
+            pendingForm = null;
+            modal.close();
+        }
+
+        // Interception de tous les formulaires marqués data-confirm (présents ou ajoutés plus tard).
+        // L'évènement submit n'arrive qu'après la validation HTML5 (required, minlength...).
+        document.addEventListener('submit', function (e) {
+            var form = e.target;
+            if (!(form instanceof HTMLFormElement) || !form.dataset.confirm) return;
+            e.preventDefault();
+            open(form);
+        });
+
+        okBtn.addEventListener('click', function () {
+            var form = pendingForm;
+            close();
+            if (!form) return;
+
+            form.querySelectorAll('button[type="submit"]').forEach(function (btn) { btn.disabled = true; });
+            HTMLFormElement.prototype.submit.call(form);   // n'émet pas de nouvel évènement submit
+        });
+
+        cancelBtn.addEventListener('click', close);
+        modal.addEventListener('cancel', function () { pendingForm = null; });   // touche Échap
+
+        // Clic sur le fond sombre = annuler
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) close();
+        });
+    })();
+</script>

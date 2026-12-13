@@ -55,7 +55,6 @@
 
         <a asp-controller="Home" asp-action="Index" class="relative z-10 inline-flex items-center gap-2.5 text-2xl font-bold tracking-wider text-white w-fit">
             <img src="~/images/logo/logo.svg" alt="Logo Nbehni" class="h-9 w-auto object-contain brightness-0 invert" asp-append-version="true" />
-            <span>NBEHNI.</span>
         </a>
 
         <div class="relative z-10 my-auto">
@@ -84,6 +83,8 @@
     <script>
         lucide.createIcons();
     </script>
+
+    <partial name="_ToastContainer" />
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

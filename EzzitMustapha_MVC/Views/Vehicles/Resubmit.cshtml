@@ -1,0 +1,248 @@
+@model EzzitMustapha_MVC.Models.VehicleResubmitViewModel
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = "Envoyer un nouveau document";
+    ViewData["ActiveNav"] = "vehicles";
+    const string inputClass = "w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-none focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5 transition";
+    var hadServerErrors = !ViewData.ModelState.IsValid;
+}
+
+<div class="w-full space-y-6">
+    <a asp-controller="Vehicles" asp-action="Details" asp-route-id="@Model.Id" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+        <span>Retour au véhicule</span>
+    </a>
+
+    <div>
+        <h1 class="text-2xl font-semibold text-[#0a0a0a]">Envoyer un nouveau document</h1>
+        <p class="text-sm text-neutral-500 font-light mt-0.5">@Model.Brand @Model.Model</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <form id="resubmitForm" asp-controller="Vehicles" asp-action="Resubmit" asp-route-id="@Model.Id"
+          method="post" enctype="multipart/form-data"
+          class="lg:col-span-7 bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8 space-y-6">
+
+        <div asp-validation-summary="All" role="alert"
+             class="bg-[#fef3f2] border border-[#fecdca] text-[#d92d20] px-4 py-3 rounded-xl text-sm"></div>
+
+        <!-- Plaque (corrigeable) -->
+        <div>
+            <label asp-for="LicensePlate" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">
+                Plaque d'immatriculation <span class="text-[#d92d20]" aria-hidden="true">*</span>
+            </label>
+            <input asp-for="LicensePlate" dir="ltr" autocomplete="off" autocapitalize="characters" class="@inputClass font-mono" />
+            <p class="text-[11px] text-neutral-400 mt-1">Corrigez-la si elle ne correspond pas exactement à votre carte grise.</p>
+            <span asp-validation-for="LicensePlate" class="text-xs text-[#d92d20] mt-1 block empty:hidden"></span>
+        </div>
+
+        <!-- Nouveau document -->
+        <div class="space-y-2">
+            <span class="block text-xs font-semibold text-[#0a0a0a]">
+                Nouvelle carte grise <span class="text-[#d92d20]" aria-hidden="true">*</span>
+            </span>
+            <label id="dropZone" for="RegistrationDocument"
+                   class="block border-2 border-dashed border-neutral-300 rounded-2xl p-5 text-center cursor-pointer bg-neutral-50 hover:border-[#0a0a0a] hover:bg-white focus-within:border-[#0a0a0a] focus-within:ring-4 focus-within:ring-black/5 transition">
+                <input asp-for="RegistrationDocument" type="file" class="sr-only"
+                       accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" />
+
+                <div id="dropIdle">
+                    <span class="w-11 h-11 rounded-2xl bg-white border border-neutral-200 inline-flex items-center justify-center mb-3">
+                        <i data-lucide="upload" class="w-5 h-5 text-neutral-600"></i>
+                    </span>
+                    <p class="text-sm font-medium text-[#0a0a0a]">Glissez votre carte grise ici ou <span class="underline underline-offset-4">parcourez</span></p>
+                    <p class="text-[11px] text-neutral-400 mt-1">PDF, JPG, PNG ou WEBP · 5 Mo maximum · photo nette et entière</p>
+                    @if (hadServerErrors)
+                    {
+                        <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-3 inline-block">
+                            Pour votre sécurité, le navigateur ne conserve pas le fichier : sélectionnez-le à nouveau.
+                        </p>
+                    }
+                </div>
+
+                <div id="dropFile" class="hidden flex items-center gap-4 text-left">
+                    <span class="w-14 h-14 rounded-xl bg-white border border-neutral-200 overflow-hidden inline-flex items-center justify-center shrink-0">
+                        <img id="dropThumb" alt="Aperçu du document" class="hidden w-full h-full object-cover" />
+                        <i id="dropPdfIcon" data-lucide="file-text" class="w-6 h-6 text-neutral-500"></i>
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span id="dropName" class="block text-sm font-medium text-[#0a0a0a] truncate"></span>
+                        <span id="dropMeta" class="block text-[11px] text-neutral-400 mt-0.5"></span>
+                    </span>
+                    <button type="button" id="dropRemove"
+                            class="shrink-0 px-3 py-2 text-xs font-medium text-neutral-600 hover:text-[#d92d20] rounded-lg hover:bg-neutral-100 transition">
+                        Retirer
+                    </button>
+                </div>
+            </label>
+            <span asp-validation-for="RegistrationDocument" class="text-xs text-[#d92d20] block empty:hidden"></span>
+        </div>
+
+        <div>
+            <label class="flex items-start gap-3 cursor-pointer select-none">
+                <input asp-for="AcceptDocumentReview" type="checkbox" class="mt-0.5 w-4 h-4 accent-[#0a0a0a]" />
+                <span class="text-xs text-neutral-600 leading-relaxed">
+                    J'atteste être le propriétaire ou conducteur autorisé de ce véhicule et j'accepte que ma carte grise soit vérifiée par l'équipe Nbehni. <span class="text-[#d92d20] font-semibold" aria-hidden="true">*</span>
+                </span>
+            </label>
+            <span asp-validation-for="AcceptDocumentReview" class="text-xs text-[#d92d20] mt-1 block empty:hidden"></span>
+        </div>
+
+        <div class="flex items-start gap-3 bg-neutral-50 border border-neutral-200 rounded-2xl p-4">
+            <i data-lucide="shield-check" class="w-5 h-5 shrink-0 mt-0.5 text-neutral-700"></i>
+            <p class="text-xs text-neutral-600 leading-relaxed">
+                Le document est visible uniquement par l'équipe Nbehni et supprimé de nos serveurs après la décision.
+            </p>
+        </div>
+
+        <div class="pt-5 border-t border-neutral-100 flex items-center justify-end gap-3">
+            <a asp-controller="Vehicles" asp-action="Details" asp-route-id="@Model.Id"
+               class="px-5 py-3 text-sm font-medium text-neutral-600 hover:text-[#0a0a0a] rounded-xl hover:bg-neutral-100 transition">
+                Annuler
+            </a>
+            <button type="submit" id="submitBtn"
+                    class="px-6 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition disabled:opacity-60 disabled:cursor-not-allowed">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Envoyer pour vérification</span>
+            </button>
+        </div>
+    </form>
+
+    <!-- ==================== COLONNE DE DROITE ==================== -->
+    <aside class="lg:col-span-5 space-y-5 lg:sticky lg:top-24" aria-label="Informations sur le renvoi">
+
+        <!-- Motif du refus -->
+        @if (!string.IsNullOrEmpty(Model.RejectionReason))
+        {
+            <section class="bg-[#fef3f2] border border-[#fecdca] text-[#d92d20] rounded-3xl p-5 text-sm" aria-labelledby="reasonTitle">
+                <h2 id="reasonTitle" class="font-semibold mb-1.5 flex items-center gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4"></i>Motif du refus précédent
+                </h2>
+                <p class="font-light leading-relaxed">@Model.RejectionReason</p>
+            </section>
+        }
+
+        <!-- Véhicule concerné -->
+        <section class="bg-white border border-neutral-200 rounded-3xl p-5" aria-labelledby="vehTitle">
+            <h2 id="vehTitle" class="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-3">Véhicule concerné</h2>
+            <div class="flex items-center gap-4">
+                <span class="w-12 h-12 rounded-2xl bg-neutral-100 border border-neutral-200 inline-flex items-center justify-center shrink-0">
+                    <i data-lucide="car" class="w-5 h-5 text-neutral-600"></i>
+                </span>
+                <div class="min-w-0">
+                    <p class="text-base font-semibold text-[#0a0a0a] truncate">@Model.Brand @Model.Model</p>
+                    <p id="platePreview" dir="ltr" class="text-sm font-mono text-neutral-500 truncate">@Model.LicensePlate</p>
+                </div>
+                <span class="ms-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#fef3f2] text-[#d92d20] border border-[#fecdca] shrink-0">
+                    <i data-lucide="x" class="w-3 h-3"></i>Refusé
+                </span>
+            </div>
+        </section>
+
+        <!-- Conseils -->
+        <section class="bg-white border border-neutral-200 rounded-3xl p-5" aria-labelledby="tipsTitle">
+            <h2 id="tipsTitle" class="text-sm font-semibold text-[#0a0a0a] mb-3 flex items-center gap-2">
+                <i data-lucide="camera" class="w-4 h-4"></i>Pour une validation rapide
+            </h2>
+            <ul class="space-y-2.5 text-sm text-neutral-600">
+                <li class="flex items-start gap-2.5"><i data-lucide="check" class="w-4 h-4 mt-0.5 text-emerald-600 shrink-0"></i>Carte grise entière, les quatre coins visibles</li>
+                <li class="flex items-start gap-2.5"><i data-lucide="check" class="w-4 h-4 mt-0.5 text-emerald-600 shrink-0"></i>Photo nette, bien éclairée, sans reflet</li>
+                <li class="flex items-start gap-2.5"><i data-lucide="check" class="w-4 h-4 mt-0.5 text-emerald-600 shrink-0"></i>Plaque saisie identique à celle du document</li>
+                <li class="flex items-start gap-2.5"><i data-lucide="check" class="w-4 h-4 mt-0.5 text-emerald-600 shrink-0"></i>Le document doit être à votre nom ou vous devez être conducteur autorisé</li>
+            </ul>
+        </section>
+
+        <!-- Étapes suivantes -->
+        <section class="bg-white border border-neutral-200 rounded-3xl p-5" aria-labelledby="nextTitle">
+            <h2 id="nextTitle" class="text-sm font-semibold text-[#0a0a0a] mb-4">Et ensuite ?</h2>
+            <ol class="space-y-3.5 text-sm list-none m-0 p-0">
+                <li class="flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-[#0a0a0a] text-white text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">1</span>
+                    <span class="text-neutral-600">Votre véhicule repasse <strong class="font-medium text-[#0a0a0a]">en vérification</strong>.</span>
+                </li>
+                <li class="flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-[#0a0a0a] text-white text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">2</span>
+                    <span class="text-neutral-600">L'équipe Nbehni examine le nouveau document.</span>
+                </li>
+                <li class="flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-[#0a0a0a] text-white text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">3</span>
+                    <span class="text-neutral-600">Vous êtes prévenu par e-mail ; une fois validé, votre <strong class="font-medium text-[#0a0a0a]">QR Code</strong> est prêt.</span>
+                </li>
+            </ol>
+        </section>
+    </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var input = document.getElementById('RegistrationDocument');
+            var zone = document.getElementById('dropZone');
+            var idle = document.getElementById('dropIdle');
+            var box = document.getElementById('dropFile');
+            var thumb = document.getElementById('dropThumb');
+            var pdfIcon = document.getElementById('dropPdfIcon');
+            var form = document.getElementById('resubmitForm');
+            if (!input || !zone) return;
+
+            function formatSize(bytes) {
+                return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' Mo' : Math.max(1, Math.round(bytes / 1024)) + ' Ko';
+            }
+
+            function render() {
+                var file = input.files && input.files[0];
+                idle.classList.toggle('hidden', !!file);
+                box.classList.toggle('hidden', !file);
+                if (!file) return;
+
+                document.getElementById('dropName').textContent = file.name;
+                document.getElementById('dropMeta').textContent = formatSize(file.size);
+
+                var isImage = file.type.indexOf('image/') === 0;
+                thumb.classList.toggle('hidden', !isImage);
+                if (pdfIcon) pdfIcon.classList.toggle('hidden', isImage);
+                if (isImage) {
+                    if (thumb.src) URL.revokeObjectURL(thumb.src);
+                    thumb.src = URL.createObjectURL(file);
+                }
+            }
+
+            input.addEventListener('change', render);
+
+            // La plaque affichée à droite suit la saisie
+            var plateInput = document.getElementById('LicensePlate');
+            var platePreview = document.getElementById('platePreview');
+            if (plateInput && platePreview) {
+                plateInput.addEventListener('input', function () {
+                    platePreview.textContent = plateInput.value.toUpperCase() || '—';
+                });
+            }
+
+            document.getElementById('dropRemove').addEventListener('click', function (e) {
+                e.preventDefault();
+                input.value = '';
+                render();
+            });
+
+            ['dragenter', 'dragover'].forEach(function (evt) {
+                zone.addEventListener(evt, function (e) { e.preventDefault(); zone.classList.add('border-[#0a0a0a]', 'bg-white'); });
+            });
+            ['dragleave', 'drop'].forEach(function (evt) {
+                zone.addEventListener(evt, function (e) { e.preventDefault(); zone.classList.remove('border-[#0a0a0a]', 'bg-white'); });
+            });
+            zone.addEventListener('drop', function (e) {
+                if (e.dataTransfer && e.dataTransfer.files.length) {
+                    input.files = e.dataTransfer.files;
+                    render();
+                }
+            });
+
+            // Bouton désactivé pendant l'envoi (évite les doubles envois)
+            form.addEventListener('submit', function () {
+                document.getElementById('submitBtn').disabled = true;
+            });
+        })();
+    </script>
+}

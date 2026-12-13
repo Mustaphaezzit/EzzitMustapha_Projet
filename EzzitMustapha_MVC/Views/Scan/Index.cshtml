@@ -1,0 +1,201 @@
+@model EzzitMustapha_MVC.Models.ScanViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@using EzzitMustapha_MVC.Controllers
+@{
+    ViewData["Title"] = "Prévenir le conducteur";
+
+    // Libellés et icônes (textes d'interface uniquement)
+    var categories = new Dictionary<AlertCategory, (string Label, string Hint, string Icon)>
+    {
+        [AlertCategory.BadParking] = ("Stationnement gênant", "Bloque une sortie, un passage…", "circle-parking"),
+        [AlertCategory.LightsOn]   = ("Phares allumés",       "Risque de batterie à plat",      "lightbulb"),
+        [AlertCategory.WindowOpen] = ("Vitre ouverte",        "Pluie, risque de vol",           "app-window"),
+        [AlertCategory.Damage]     = ("Dommage",              "Rayure, choc, rétroviseur…",     "car-front"),
+        [AlertCategory.TowingRisk] = ("Risque de fourrière",  "Dépanneuse ou agent sur place",  "truck"),
+        [AlertCategory.Other]      = ("Autre",                "Précisez dans le message",       "message-circle")
+    };
+
+    var urgencies = new[]
+    {
+        (Value: AlertUrgency.Low,      Label: "Faible",   Icon: "info",           Tone: "peer-checked:border-neutral-500 peer-checked:bg-neutral-100"),
+        (Value: AlertUrgency.Medium,   Label: "Moyenne",  Icon: "clock",          Tone: "peer-checked:border-amber-500 peer-checked:bg-amber-50"),
+        (Value: AlertUrgency.High,     Label: "Élevée",   Icon: "alert-triangle", Tone: "peer-checked:border-orange-500 peer-checked:bg-orange-50"),
+        (Value: AlertUrgency.Critical, Label: "Critique", Icon: "siren",          Tone: "peer-checked:border-[#d92d20] peer-checked:bg-[#fef3f2]")
+    };
+
+    var selectedUrgency = Model.Urgency ?? AlertUrgency.Medium;
+}
+
+<section class="bg-neutral-50 border-b border-neutral-200/80">
+    <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
+
+        <!-- ==================== COLONNE GAUCHE : VÉHICULE + EXPLICATIONS ==================== -->
+        <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-28">
+
+            <div>
+                <span class="inline-flex items-center gap-2 px-3 py-1.5 mb-4 text-xs font-medium bg-white border border-neutral-200 rounded-full text-neutral-700">
+                    <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>Vous avez scanné une vignette Nbehni
+                </span>
+                <h1 class="text-2xl sm:text-3xl lg:text-4xl font-semibold leading-tight">Prévenez le conducteur en quelques secondes</h1>
+                <p class="text-sm sm:text-base text-neutral-500 font-light mt-3 leading-relaxed">
+                    Signalez un problème sur ce véhicule. Le conducteur reçoit votre alerte sans connaître votre identité, et vous ne voyez pas la sienne.
+                </p>
+            </div>
+
+            <!-- Véhicule : marque, modèle, couleur UNIQUEMENT -->
+            <div class="bg-white border border-neutral-200 rounded-3xl p-5 flex items-center gap-4" aria-label="Véhicule concerné">
+                <span class="w-14 h-14 rounded-2xl bg-neutral-100 inline-flex items-center justify-center shrink-0">
+                    <i data-lucide="car" class="w-7 h-7 text-neutral-700"></i>
+                </span>
+                <div class="min-w-0">
+                    <p class="text-xs text-neutral-500">Véhicule concerné</p>
+                    <p class="text-lg font-semibold truncate">@Model.Brand @Model.Model</p>
+                    <p class="text-sm text-neutral-500">Couleur : @Model.Color</p>
+                </div>
+            </div>
+
+            <!-- Garanties (masquées sur mobile pour aller droit au formulaire) -->
+            <ul class="hidden lg:block space-y-4 text-sm">
+                <li class="flex items-start gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-white border border-neutral-200 inline-flex items-center justify-center shrink-0"><i data-lucide="user-x" class="w-4 h-4"></i></span>
+                    <span><strong class="font-medium block">Aucun compte nécessaire</strong><span class="text-neutral-500 font-light">Ni nom, ni téléphone, ni e-mail demandés.</span></span>
+                </li>
+                <li class="flex items-start gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-white border border-neutral-200 inline-flex items-center justify-center shrink-0"><i data-lucide="eye-off" class="w-4 h-4"></i></span>
+                    <span><strong class="font-medium block">Anonyme des deux côtés</strong><span class="text-neutral-500 font-light">Les coordonnées écrites dans le message sont masquées.</span></span>
+                </li>
+                <li class="flex items-start gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-white border border-neutral-200 inline-flex items-center justify-center shrink-0"><i data-lucide="shield-check" class="w-4 h-4"></i></span>
+                    <span><strong class="font-medium block">Protégé contre les abus</strong><span class="text-neutral-500 font-light">Le nombre d'alertes est limité et les abus sont bloqués.</span></span>
+                </li>
+            </ul>
+        </div>
+
+        <!-- ==================== COLONNE DROITE : FORMULAIRE ==================== -->
+        <form asp-controller="Scan" asp-action="Index" asp-route-token="@Model.Token" method="post" id="alertForm"
+              class="lg:col-span-7 relative bg-white border border-neutral-200 rounded-3xl p-5 sm:p-8 space-y-7 shadow-sm">
+
+            <div asp-validation-summary="All" role="alert"
+                 class="bg-[#fef3f2] border border-[#fecdca] text-[#d92d20] px-4 py-3 rounded-xl text-sm [&.validation-summary-valid]:hidden"></div>
+
+            <!-- 1. Catégorie -->
+            <fieldset>
+                <legend class="flex items-center gap-2.5 text-base font-semibold mb-4">
+                    <span class="w-6 h-6 rounded-full bg-[#0a0a0a] text-white text-xs inline-flex items-center justify-center" aria-hidden="true">1</span>
+                    Quel est le problème ? <span class="text-[#d92d20]" aria-hidden="true">*</span>
+                </legend>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    @foreach (var cat in ScanController.AllowedCategories)
+                    {
+                        var info = categories[cat];
+                        <label class="cursor-pointer">
+                            <input type="radio" name="Category" value="@cat" class="peer sr-only" @(Model.Category == cat ? "checked" : "") required />
+                            <span class="h-full min-h-[104px] p-3.5 rounded-2xl border-2 border-neutral-200 bg-white flex flex-col items-center justify-center gap-1.5 text-center transition
+                                         peer-checked:border-[#0a0a0a] peer-checked:bg-neutral-50 peer-focus-visible:ring-4 peer-focus-visible:ring-black/10 hover:border-neutral-400">
+                                <i data-lucide="@info.Icon" class="w-6 h-6"></i>
+                                <span class="text-sm font-medium leading-tight">@info.Label</span>
+                                <span class="hidden sm:block text-[11px] text-neutral-400 leading-tight">@info.Hint</span>
+                            </span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+
+            <!-- 2. Urgence -->
+            <fieldset>
+                <legend class="flex items-center gap-2.5 text-base font-semibold mb-4">
+                    <span class="w-6 h-6 rounded-full bg-[#0a0a0a] text-white text-xs inline-flex items-center justify-center" aria-hidden="true">2</span>
+                    Urgence
+                </legend>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    @foreach (var u in urgencies)
+                    {
+                        <label class="cursor-pointer">
+                            <input type="radio" name="Urgency" value="@u.Value" class="peer sr-only" @(selectedUrgency == u.Value ? "checked" : "") />
+                            <span class="px-3 py-3 rounded-xl border-2 border-neutral-200 bg-white flex items-center justify-center gap-1.5 text-sm font-medium transition
+                                         hover:border-neutral-400 peer-focus-visible:ring-4 peer-focus-visible:ring-black/10 @u.Tone">
+                                <i data-lucide="@u.Icon" class="w-4 h-4"></i>@u.Label
+                            </span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+
+            <!-- 3. Message -->
+            <div>
+                <label for="Message" class="flex items-center gap-2.5 text-base font-semibold mb-3">
+                    <span class="w-6 h-6 rounded-full bg-[#0a0a0a] text-white text-xs inline-flex items-center justify-center" aria-hidden="true">3</span>
+                    Message <span class="font-normal text-sm text-neutral-400">(facultatif)</span>
+                </label>
+                <textarea id="Message" name="Message" rows="4" maxlength="300" aria-describedby="messageHelp messageCount"
+                          class="w-full px-3.5 py-3 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-none focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5 transition"
+                          placeholder="Ex : votre voiture bloque la sortie du garage n° 12.">@Model.Message</textarea>
+                <div class="flex items-start justify-between gap-3 mt-1.5">
+                    <p id="messageHelp" class="text-xs text-neutral-400">Ne mettez ni numéro, ni e-mail, ni lien : ils seront masqués.</p>
+                    <p id="messageCount" class="text-xs text-neutral-400 shrink-0" aria-live="polite">0 / 300</p>
+                </div>
+            </div>
+
+            @if (Model.CanIdentify)
+            {
+                <!-- 4. Personne connectée : anonyme (par défaut) ou avec son compte -->
+                <fieldset>
+                    <legend class="flex items-center gap-2.5 text-base font-semibold mb-3">
+                        <span class="w-6 h-6 rounded-full bg-[#0a0a0a] text-white text-xs inline-flex items-center justify-center" aria-hidden="true">4</span>
+                        Comment voulez-vous apparaître ?
+                    </legend>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="SendWithAccount" value="false" class="peer sr-only" @(Model.SendWithAccount ? "" : "checked") />
+                            <span class="h-full p-4 rounded-2xl border-2 border-neutral-200 bg-white flex items-start gap-3 transition hover:border-neutral-400 peer-checked:border-[#0a0a0a] peer-checked:bg-neutral-50 peer-focus-visible:ring-4 peer-focus-visible:ring-black/10">
+                                <i data-lucide="eye-off" class="w-5 h-5 mt-0.5 shrink-0"></i>
+                                <span><span class="block text-sm font-semibold">Rester anonyme</span><span class="block text-xs text-neutral-500 mt-0.5">Le conducteur ne saura pas qui vous êtes. Vous suivez la réponse avec un lien valable 48 h.</span></span>
+                            </span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="SendWithAccount" value="true" class="peer sr-only" @(Model.SendWithAccount ? "checked" : "") />
+                            <span class="h-full p-4 rounded-2xl border-2 border-neutral-200 bg-white flex items-start gap-3 transition hover:border-neutral-400 peer-checked:border-[#0a0a0a] peer-checked:bg-neutral-50 peer-focus-visible:ring-4 peer-focus-visible:ring-black/10">
+                                <i data-lucide="user-check" class="w-5 h-5 mt-0.5 shrink-0"></i>
+                                <span><span class="block text-sm font-semibold">Envoyer avec mon compte</span><span class="block text-xs text-neutral-500 mt-0.5">Le conducteur verra seulement votre nom, « @Model.IdentifyAsName ». La conversation reste dans vos messages.</span></span>
+                            </span>
+                        </label>
+                    </div>
+                </fieldset>
+            }
+
+            <!-- Piège à robots : invisible pour les humains -->
+            <div class="absolute -left-[9999px] w-px h-px overflow-hidden" aria-hidden="true">
+                <label for="Website">Ne pas remplir ce champ</label>
+                <input type="text" id="Website" name="Website" tabindex="-1" autocomplete="off" />
+            </div>
+
+            <div class="pt-5 border-t border-neutral-100 space-y-3">
+                <button type="submit" id="sendBtn"
+                        class="w-full px-5 py-3.5 rounded-xl text-base font-semibold text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] hover:bg-white hover:text-[#0a0a0a] inline-flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-60">
+                    <i data-lucide="send" class="w-5 h-5"></i>Prévenir le conducteur
+                </button>
+                <p class="text-xs text-neutral-400 text-center flex items-center justify-center gap-1.5">
+                    <i data-lucide="lock" class="w-3.5 h-3.5"></i>@(Model.CanIdentify ? "Votre identité n'est communiquée que si vous choisissez « Envoyer avec mon compte »." : "Votre identité n'est jamais communiquée au conducteur.")
+                </p>
+            </div>
+        </form>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            var message = document.getElementById('Message');
+            var count = document.getElementById('messageCount');
+            var form = document.getElementById('alertForm');
+
+            function update() { count.textContent = message.value.length + ' / 300'; }
+            message.addEventListener('input', update);
+            update();
+
+            form.addEventListener('submit', function () {
+                document.getElementById('sendBtn').disabled = true;
+            });
+        })();
+    </script>
+}

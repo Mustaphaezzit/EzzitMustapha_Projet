@@ -1,0 +1,22 @@
+namespace EzzitMustapha_MVC.Models
+{
+    public class AdminDashboardViewModel
+    {
+        public string FirstName { get; set; } = "";
+        public bool IsAdmin { get; set; }
+
+        // Véhicules (Admin et Moderator)
+        public int PendingCount { get; set; }
+        public int VerifiedCount { get; set; }
+        public int RejectedCount { get; set; }
+        public DateTime? OldestPendingAt { get; set; }
+
+        // Les 5 demandes qui attendent depuis le plus longtemps
+        public List<AdminVehicleListItem> OldestPending { get; set; } = new();
+
+        // Utilisateurs (Admin uniquement : null pour un modérateur)
+        public int? UserCount { get; set; }
+        public int? BlockedUserCount { get; set; }
+        public int? StaffCount { get; set; }
+    }
+}

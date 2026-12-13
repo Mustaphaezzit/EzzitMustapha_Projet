@@ -1,0 +1,173 @@
+﻿@using System.Text.Json
+@{
+    var tempToasts = new List<object>();
+
+    void AddToast(string type, string? tempVal, string? viewVal)
+    {
+        var msg = !string.IsNullOrWhiteSpace(tempVal) ? tempVal : viewVal;
+        if (!string.IsNullOrWhiteSpace(msg))
+        {
+            tempToasts.Add(new { type, message = msg });
+        }
+    }
+
+    AddToast("success", TempData["Success"] as string, ViewData["ToastSuccess"] as string);
+    AddToast("error",   TempData["Error"]   as string, ViewData["ToastError"]   as string);
+    AddToast("warning", TempData["Warning"] as string, ViewData["ToastWarning"] as string);
+    AddToast("info",    TempData["Info"]    as string, ViewData["ToastInfo"]    as string);
+
+    var initialToastsJson = JsonSerializer.Serialize(tempToasts);
+}
+
+<style>
+    @@keyframes nbehniToastIn {
+        from { opacity: 0; transform: translateY(14px) scale(0.96); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @@keyframes nbehniToastOut {
+        from { opacity: 1; transform: translateX(0) scale(1); }
+        to { opacity: 0; transform: translateX(24px) scale(0.96); }
+    }
+    @@keyframes nbehniToastProgress {
+        from { transform: scaleX(1); }
+        to { transform: scaleX(0); }
+    }
+    .nbehni-toast-enter {
+        animation: nbehniToastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .nbehni-toast-exit {
+        animation: nbehniToastOut 0.2s ease-in forwards;
+    }
+</style>
+
+<!-- Conteneur global fixé en bas à droite -->
+<div id="nbehniToastContainer"
+     aria-live="polite"
+     aria-atomic="true"
+     class="fixed bottom-5 right-5 z-[100] flex flex-col gap-3 w-[calc(100vw-2.5rem)] max-w-sm pointer-events-none">
+</div>
+
+<script>
+    (function () {
+        const container = document.getElementById('nbehniToastContainer');
+        if (!container) return;
+
+        const THEMES = {
+            success: {
+                title: 'Succès',
+                icon: 'check-circle-2',
+                border: 'border-emerald-200',
+                iconBg: 'bg-emerald-50 text-emerald-600',
+                bar: 'bg-emerald-500'
+            },
+            error: {
+                title: 'Erreur',
+                icon: 'alert-circle',
+                border: 'border-[#fecdca]',
+                iconBg: 'bg-[#fef3f2] text-[#d92d20]',
+                bar: 'bg-[#d92d20]'
+            },
+            warning: {
+                title: 'Attention',
+                icon: 'alert-triangle',
+                border: 'border-amber-200',
+                iconBg: 'bg-amber-50 text-amber-600',
+                bar: 'bg-amber-500'
+            },
+            info: {
+                title: 'Information',
+                icon: 'info',
+                border: 'border-neutral-200',
+                iconBg: 'bg-neutral-100 text-[#0a0a0a]',
+                bar: 'bg-[#0a0a0a]'
+            }
+        };
+
+        function dismissToast(toastEl) {
+            if (!toastEl || toastEl.dataset.closing === '1') return;
+            toastEl.dataset.closing = '1';
+            toastEl.classList.remove('nbehni-toast-enter');
+            toastEl.classList.add('nbehni-toast-exit');
+            setTimeout(() => {
+                if (toastEl.parentNode) toastEl.parentNode.removeChild(toastEl);
+            }, 200);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function showToast(options) {
+            const opts = typeof options === 'string' ? { message: options } : (options || {});
+            const type = THEMES[opts.type] ? opts.type : 'info';
+            const theme = THEMES[type];
+            const message = opts.message || '';
+            if (!message) return;
+
+            const title = opts.title || theme.title;
+            const duration = typeof opts.duration === 'number' ? opts.duration : (type === 'error' ? 6000 : 4500);
+
+            const toast = document.createElement('div');
+            toast.setAttribute('role', 'status');
+            toast.className = `nbehni-toast-enter pointer-events-auto relative overflow-hidden bg-white border ${theme.border} rounded-2xl p-4 shadow-xl shadow-black/5 flex items-start gap-3.5`;
+
+            toast.innerHTML = `
+                <div class="w-9 h-9 rounded-xl ${theme.iconBg} inline-flex items-center justify-center shrink-0 mt-0.5">
+                    <i data-lucide="${theme.icon}" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0 flex-1 pr-2">
+                    <p class="text-xs font-semibold text-[#0a0a0a]">${escapeHtml(title)}</p>
+                    <p class="text-xs text-neutral-600 font-normal leading-relaxed mt-0.5 break-words">${escapeHtml(message)}</p>
+                </div>
+                <button type="button" aria-label="Fermer la notification"
+                        class="toast-close p-1 rounded-lg text-neutral-400 hover:text-[#0a0a0a] hover:bg-neutral-100 transition shrink-0">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+                <div class="absolute bottom-0 left-0 right-0 h-0.5 bg-neutral-100">
+                    <div class="toast-progress h-full ${theme.bar} origin-left"
+                         style="animation: nbehniToastProgress ${duration}ms linear forwards;"></div>
+                </div>
+            `;
+
+            container.appendChild(toast);
+
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons({ nodes: [toast] });
+            }
+
+            let timer = setTimeout(() => dismissToast(toast), duration);
+
+            const progressEl = toast.querySelector('.toast-progress');
+            toast.addEventListener('mouseenter', () => {
+                clearTimeout(timer);
+                if (progressEl) progressEl.style.animationPlayState = 'paused';
+            });
+            toast.addEventListener('mouseleave', () => {
+                if (progressEl) progressEl.style.animationPlayState = 'running';
+                timer = setTimeout(() => dismissToast(toast), 1800);
+            });
+
+            toast.querySelector('.toast-close')?.addEventListener('click', () => {
+                clearTimeout(timer);
+                dismissToast(toast);
+            });
+        }
+
+        window.NbehniToast = {
+            show: showToast,
+            success: (message, title) => showToast({ type: 'success', message, title }),
+            error: (message, title) => showToast({ type: 'error', message, title }),
+            warning: (message, title) => showToast({ type: 'warning', message, title }),
+            info: (message, title) => showToast({ type: 'info', message, title })
+        };
+
+        const initialToasts = @Html.Raw(initialToastsJson);
+        if (Array.isArray(initialToasts)) {
+            initialToasts.forEach((t, idx) => {
+                setTimeout(() => showToast(t), idx * 150);
+            });
+        }
+    })();
+</script>

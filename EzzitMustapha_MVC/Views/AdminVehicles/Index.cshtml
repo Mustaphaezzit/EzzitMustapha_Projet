@@ -1,0 +1,132 @@
+@model EzzitMustapha_MVC.Models.AdminVehicleListViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    ViewData["Title"] = "Véhicules à valider";
+    ViewData["ActiveNav"] = "admin-vehicles";
+
+    var tabs = new[]
+    {
+        (Status: VerificationStatus.Pending,  Label: "En attente", Icon: "clock",        Count: Model.PendingCount),
+        (Status: VerificationStatus.Verified, Label: "Validés",    Icon: "check-circle", Count: Model.VerifiedCount),
+        (Status: VerificationStatus.Rejected, Label: "Refusés",    Icon: "x-circle",     Count: Model.RejectedCount)
+    };
+
+    string emptyText = Model.Status switch
+    {
+        VerificationStatus.Pending => "Aucune carte grise en attente. Tout est à jour.",
+        VerificationStatus.Verified => "Aucun véhicule validé pour le moment.",
+        VerificationStatus.Rejected => "Aucun véhicule refusé.",
+        _ => "Aucun véhicule."
+    };
+}
+
+<div class="w-full space-y-6">
+
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-[#0a0a0a]">Véhicules à valider</h1>
+            <p class="text-sm text-neutral-500 font-light mt-0.5">
+                Examinez la carte grise envoyée par chaque propriétaire avant d'activer son QR Code.
+            </p>
+        </div>
+    </div>
+
+    <!-- ==================== FILTRES PAR STATUT ==================== -->
+    <nav class="flex flex-wrap gap-2" aria-label="Filtrer par statut">
+        @foreach (var tab in tabs)
+        {
+            bool active = tab.Status == Model.Status;
+            <a asp-action="Index" asp-route-status="@tab.Status"
+               aria-current="@(active ? "page" : null)"
+               class="px-3.5 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border transition @(active ? "bg-[#0a0a0a] text-white border-[#0a0a0a]" : "bg-white text-neutral-600 border-neutral-200 hover:text-[#0a0a0a] hover:border-neutral-300")">
+                <i data-lucide="@tab.Icon" class="w-4 h-4"></i>
+                <span>@tab.Label</span>
+                <span class="text-xs font-semibold px-1.5 py-0.5 rounded-md @(active ? "bg-white/15" : "bg-neutral-100 text-neutral-500")">@tab.Count</span>
+            </a>
+        }
+    </nav>
+
+    <!-- ==================== LISTE ==================== -->
+    <section class="w-full bg-white border border-neutral-200 rounded-3xl overflow-hidden" aria-label="Liste des véhicules">
+        @if (Model.Items.Count == 0)
+        {
+            <div class="p-10 text-center">
+                <span class="w-12 h-12 rounded-2xl bg-neutral-100 text-neutral-500 inline-flex items-center justify-center mb-3">
+                    <i data-lucide="inbox" class="w-6 h-6"></i>
+                </span>
+                <p class="text-sm text-neutral-500">@emptyText</p>
+            </div>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-neutral-50 text-xs text-neutral-500 uppercase tracking-wide">
+                        <tr>
+                            <th scope="col" class="text-start font-semibold px-5 py-3">Véhicule</th>
+                            <th scope="col" class="text-start font-semibold px-5 py-3">Plaque</th>
+                            <th scope="col" class="text-start font-semibold px-5 py-3">Propriétaire</th>
+                            <th scope="col" class="text-start font-semibold px-5 py-3">Envoyée le</th>
+                            <th scope="col" class="px-5 py-3"><span class="sr-only">Action</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-neutral-100">
+                        @foreach (var v in Model.Items)
+                        {
+                            <tr class="hover:bg-neutral-50/70 transition">
+                                <td class="px-5 py-4">
+                                    <div class="font-medium text-[#0a0a0a]">@v.Brand @v.Model @(v.Year.HasValue ? $"({v.Year})" : "")</div>
+                                    <div class="text-xs text-neutral-500 font-light">@v.Color</div>
+                                </td>
+                                <td class="px-5 py-4">
+                                    <span dir="ltr" class="font-mono font-semibold text-[#0a0a0a]">@v.LicensePlate</span>
+                                    @if (v.HasPlateConflict)
+                                    {
+                                        <span class="mt-1 flex items-center gap-1 text-xs font-medium text-amber-700">
+                                            <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>Plaque en double
+                                        </span>
+                                    }
+                                </td>
+                                <td class="px-5 py-4 text-neutral-700">@v.OwnerName</td>
+                                <td class="px-5 py-4 text-neutral-500 whitespace-nowrap">
+                                    @(v.SubmittedAt.HasValue ? v.SubmittedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : "—")
+                                </td>
+                                <td class="px-5 py-4 text-end">
+                                    <a asp-action="Review" asp-route-id="@v.Id"
+                                       class="px-3.5 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition @(Model.Status == VerificationStatus.Pending ? "bg-[#0a0a0a] text-white hover:bg-neutral-800" : "border border-neutral-200 text-neutral-700 hover:bg-neutral-100")">
+                                        <span>@(Model.Status == VerificationStatus.Pending ? "Examiner" : "Voir")</span>
+                                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <!-- ==================== PAGINATION ==================== -->
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="flex items-center justify-between gap-3 text-sm" aria-label="Pagination">
+            <span class="text-neutral-500">Page @Model.Page sur @Model.TotalPages · @Model.TotalCount véhicule(s)</span>
+            <div class="flex gap-2">
+                @if (Model.Page > 1)
+                {
+                    <a asp-action="Index" asp-route-status="@Model.Status" asp-route-page="@(Model.Page - 1)"
+                       class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>Précédente
+                    </a>
+                }
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a asp-action="Index" asp-route-status="@Model.Status" asp-route-page="@(Model.Page + 1)"
+                       class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                        Suivante<i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </a>
+                }
+            </div>
+        </nav>
+    }
+</div>

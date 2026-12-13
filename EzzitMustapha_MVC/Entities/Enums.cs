@@ -5,7 +5,7 @@ public enum AlertUrgency { Low, Medium, High, Critical }
 public enum AlertStatus { New, Seen, Acknowledged, Resolved, Spam, Blocked }
 public enum ConversationType { AlertAnonymous, Private }
 public enum NotificationType { NewAlert, NewMessage, AlertResolved, PostComment, PostLike, System, ModerationDecision, VehicleVerification }
-public enum NotificationChannel { InApp, Sms }
+public enum NotificationChannel { InApp, Sms, Email }
 public enum ReportReason { Spam, Harassment, Inappropriate, Fraud, Other }
 public enum ReportStatus { Open, Reviewed, Actioned, Dismissed }
 public enum ReportTargetType { Alert, Post, Comment, Message, User }

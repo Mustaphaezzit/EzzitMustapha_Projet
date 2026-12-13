@@ -1,0 +1,209 @@
+@model EzzitMustapha_MVC.Models.ConversationPageViewModel
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = "Conversation";
+    ViewData["ActiveNav"] = "messages";
+
+    int lastId = Model.Messages.Count > 0 ? Model.Messages[^1].Id : 0;
+    string state = Model.IsOpen
+        ? (Model.ExpiresAt.HasValue ? $"Ouverte jusqu'au {Model.ExpiresAt.Value.ToLocalTime():dd/MM à HH:mm}" : "Ouverte")
+        : "Terminée";
+}
+
+<div class="w-full space-y-6">
+    <a asp-action="Index" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i><span>Retour aux messages</span>
+    </a>
+
+    @if (Model.JustSent)
+    {
+        <div class="bg-white border border-emerald-200 rounded-3xl p-5 flex items-start gap-4" role="status">
+            <span class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 inline-flex items-center justify-center shrink-0">
+                <i data-lucide="check-circle" class="w-6 h-6"></i>
+            </span>
+            <div>
+                <h1 class="text-lg font-semibold">Alerte envoyée, merci !</h1>
+                <p class="text-sm text-neutral-500 font-light mt-0.5">Le conducteur voit votre nom. Sa réponse arrivera ici et dans l'icône Messages.</p>
+            </div>
+        </div>
+    }
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ==================== FIL ==================== -->
+        <section class="lg:col-span-8 bg-white border border-neutral-200 rounded-3xl flex flex-col" id="fil" aria-labelledby="convTitle">
+            <div class="px-5 sm:px-6 py-4 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-10 h-10 rounded-xl bg-neutral-100 text-neutral-600 inline-flex items-center justify-center shrink-0">
+                        <i data-lucide="@(Model.AmOwner ? (Model.CounterpartAnonymous ? "user-round" : "user-check") : "car")" class="w-5 h-5"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h1 id="convTitle" class="text-base font-semibold text-[#0a0a0a] truncate">@Model.CounterpartName</h1>
+                        <p class="text-xs text-neutral-500 truncate">@Model.CategoryLabel · @Model.VehicleName</p>
+                    </div>
+                </div>
+                <span class="text-xs font-medium px-2.5 py-1 rounded-full border @(Model.IsOpen ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-neutral-100 text-neutral-500 border-neutral-200")">@state</span>
+            </div>
+
+            <ol id="messageList" class="px-5 sm:px-6 py-5 space-y-3 max-h-[60vh] min-h-[260px] overflow-y-auto" aria-live="polite" aria-label="Messages">
+                @foreach (var m in Model.Messages)
+                {
+                    <li class="flex @(m.Mine ? "justify-end" : "justify-start")" data-id="@m.Id">
+                        <div class="max-w-[85%]">
+                            <p class="text-[11px] text-neutral-400 mb-1 @(m.Mine ? "text-end" : "")">@(m.Mine ? "Vous" : Model.CounterpartName) · @m.Time</p>
+                            <p class="px-4 py-2.5 rounded-2xl text-sm whitespace-pre-line break-words @(m.Mine ? "bg-[#0a0a0a] text-white rounded-br-md" : "bg-neutral-100 text-[#0a0a0a] rounded-bl-md")">@m.Content</p>
+                        </div>
+                    </li>
+                }
+            </ol>
+            <p id="emptyHint" class="px-6 pb-4 text-sm text-neutral-400 text-center @(Model.Messages.Count > 0 ? "hidden" : "")">
+                @(Model.AmOwner ? "Aucun message pour l'instant." : "Le conducteur n'a pas encore répondu. Cette page se met à jour toute seule.")
+            </p>
+
+            @if (Model.IsOpen)
+            {
+                <form asp-action="Reply" asp-route-id="@Model.Id" method="post" id="replyForm" class="border-t border-neutral-100 p-4 sm:p-5 space-y-2">
+                    <label for="replyMessage" class="sr-only">Votre message</label>
+                    <div class="flex items-end gap-2">
+                        <textarea id="replyMessage" name="message" rows="2" maxlength="300" required
+                                  class="flex-1 px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white resize-none focus:outline-none focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5 transition"
+                                  placeholder="Écrire un message…"></textarea>
+                        <button type="submit" id="replySend" aria-label="Envoyer"
+                                class="h-11 w-11 rounded-xl bg-[#0a0a0a] text-white hover:bg-neutral-800 inline-flex items-center justify-center shrink-0 transition disabled:opacity-60">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <p class="text-xs text-neutral-400">300 caractères maximum. Numéros, e-mails et liens sont masqués.</p>
+                </form>
+            }
+            else
+            {
+                <p class="border-t border-neutral-100 px-6 py-4 text-sm text-neutral-500 flex items-center gap-2">
+                    <i data-lucide="lock" class="w-4 h-4"></i>Cette conversation est terminée : plus aucun message ne peut être envoyé.
+                </p>
+            }
+        </section>
+
+        <!-- ==================== CONTEXTE ==================== -->
+        <aside class="lg:col-span-4 space-y-5">
+            <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-4">
+                <h2 class="text-base font-semibold text-[#0a0a0a]">L'alerte</h2>
+                <div class="flex items-center gap-3">
+                    <span class="w-11 h-11 rounded-2xl bg-[#0a0a0a] text-white inline-flex items-center justify-center shrink-0">
+                        <i data-lucide="@Model.CategoryIcon" class="w-5 h-5"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold">@Model.CategoryLabel</p>
+                        <p class="text-xs text-neutral-500">@Model.VehicleName · @Model.VehicleColor · @Model.AlertCreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
+                    </div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.AlertMessage))
+                {
+                    <blockquote class="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80 text-sm text-neutral-700 whitespace-pre-line break-words">@Model.AlertMessage</blockquote>
+                }
+                @if (Model.AmOwner)
+                {
+                    <a asp-controller="Alerts" asp-action="Details" asp-route-id="@Model.AlertId"
+                       class="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 hover:bg-neutral-100 inline-flex items-center justify-center gap-2 transition">
+                        <i data-lucide="bell" class="w-4 h-4"></i>Voir l'alerte et ses actions
+                    </a>
+                }
+                @if (Model.IsOpen)
+                {
+                    <form asp-action="Close" asp-route-id="@Model.Id" method="post"
+                          data-confirm="Plus aucun message ne pourra être envoyé, de part et d'autre."
+                          data-confirm-title="Fermer la conversation ?" data-confirm-ok="Fermer" data-confirm-tone="danger">
+                        <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-sm font-medium text-[#d92d20] border border-[#fecdca] hover:bg-[#fef3f2] inline-flex items-center justify-center gap-2 transition">
+                            <i data-lucide="message-circle-off" class="w-4 h-4"></i>Fermer la conversation
+                        </button>
+                    </form>
+                }
+            </section>
+
+            <section class="bg-[#0a0a0a] text-white rounded-3xl p-5 sm:p-6">
+                <h2 class="text-sm font-semibold flex items-center gap-2"><i data-lucide="eye-off" class="w-4 h-4"></i>Vie privée</h2>
+                <p class="text-sm text-neutral-300 font-light mt-2 leading-relaxed">
+                    @(Model.AmOwner
+                        ? (Model.CounterpartAnonymous
+                            ? "Vous ne connaissez pas l'identité de la personne, et elle ne connaît pas la vôtre."
+                            : "Cette personne a choisi de vous montrer son nom. Vous, vous restez « Conducteur » : votre identité n'est pas révélée.")
+                        : "Le conducteur voit votre nom, rien d'autre. Vous ne connaissez pas son identité.")
+                    Les numéros, e-mails et liens sont masqués automatiquement.
+                </p>
+            </section>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const list = document.getElementById('messageList');
+            const hint = document.getElementById('emptyHint');
+            const pollUrl = '@Url.Action("Poll", "Messages", new { id = Model.Id })';
+            const counterpart = @Json.Serialize(Model.CounterpartName);
+            let lastId = @lastId;
+            let open = @(Model.IsOpen ? "true" : "false");
+            let timer = null;
+
+            function scrollBottom() { list.scrollTop = list.scrollHeight; }
+            scrollBottom();
+
+            // textContent uniquement : jamais innerHTML sur du contenu utilisateur
+            function append(m) {
+                if (list.querySelector('[data-id="' + m.id + '"]')) return;
+                const li = document.createElement('li');
+                li.className = 'flex ' + (m.mine ? 'justify-end' : 'justify-start');
+                li.dataset.id = m.id;
+                const wrap = document.createElement('div');
+                wrap.className = 'max-w-[85%]';
+                const meta = document.createElement('p');
+                meta.className = 'text-[11px] text-neutral-400 mb-1' + (m.mine ? ' text-end' : '');
+                meta.textContent = (m.mine ? 'Vous' : counterpart) + ' · ' + m.time;
+                const bubble = document.createElement('p');
+                bubble.className = 'px-4 py-2.5 rounded-2xl text-sm whitespace-pre-line break-words ' +
+                    (m.mine ? 'bg-[#0a0a0a] text-white rounded-br-md' : 'bg-neutral-100 text-[#0a0a0a] rounded-bl-md');
+                bubble.textContent = m.content;
+                wrap.append(meta, bubble);
+                li.append(wrap);
+                list.append(li);
+                hint.classList.add('hidden');
+            }
+
+            function poll() {
+                fetch(pollUrl + '?after=' + lastId, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+                    .then(function (r) { return r.ok && (r.headers.get('content-type') || '').indexOf('json') !== -1 ? r.json() : null; })
+                    .then(function (data) {
+                        if (!data) return;
+                        if (data.messages.length) {
+                            data.messages.forEach(function (m) { append(m); lastId = Math.max(lastId, m.id); });
+                            scrollBottom();
+                        }
+                        if (open && !data.open) { stop(); location.reload(); }
+                    })
+                    .catch(function () { });
+            }
+            function start() { if (!timer) timer = setInterval(poll, 10000); }
+            function stop() { clearInterval(timer); timer = null; }
+            document.addEventListener('visibilitychange', function () {
+                if (document.hidden) { stop(); } else { poll(); start(); }
+            });
+            if (!document.hidden) start();
+
+            // Un message arrive en temps réel (icône Messages) : on va le chercher tout de suite
+            document.addEventListener('nbehni:messages', poll);
+
+            const form = document.getElementById('replyForm');
+            const textarea = document.getElementById('replyMessage');
+            if (form && textarea) {
+                form.addEventListener('submit', function (e) {
+                    if (!textarea.value.trim()) { e.preventDefault(); textarea.focus(); return; }
+                    document.getElementById('replySend').disabled = true;
+                });
+                textarea.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+                });
+            }
+        })();
+    </script>
+}

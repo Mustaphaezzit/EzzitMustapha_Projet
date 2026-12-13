@@ -1,0 +1,277 @@
+@model EzzitMustapha_MVC.Models.AlertDetailsViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    var cat = AlertDisplay.Category(Model.Category);
+    var urg = AlertDisplay.Urgency(Model.Urgency);
+    var st = AlertDisplay.Status(Model.Status);
+    ViewData["Title"] = cat.Label;
+    ViewData["ActiveNav"] = "alerts";
+
+    var createdAt = Model.CreatedAt.ToLocalTime();
+    var seenAt = Model.SeenAt?.ToLocalTime();
+    var resolvedAt = Model.ResolvedAt?.ToLocalTime();
+    string counterpart = Model.SenderName ?? "Personne qui a scanné";
+    int lastMessageId = Model.ConversationMessages.Count > 0 ? Model.ConversationMessages[^1].Id : 0;
+    string conversationState = Model.ConversationOpen
+        ? $"Ouverte jusqu'au {Model.ConversationExpiresAt?.ToLocalTime().ToString("dd/MM à HH:mm")}"
+        : Model.ConversationClosedByOwner || Model.Status == AlertStatus.Spam ? "Fermée" : "Expirée";
+}
+
+<div class="w-full space-y-6">
+    <a asp-action="Index" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+        <span>Retour aux alertes</span>
+    </a>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ==================== ALERTE ==================== -->
+        <section class="lg:col-span-8 bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8 space-y-6" aria-labelledby="alertTitle">
+            <div class="flex items-start gap-4 pb-6 border-b border-neutral-100">
+                <span class="w-14 h-14 rounded-2xl bg-[#0a0a0a] text-white inline-flex items-center justify-center shrink-0">
+                    <i data-lucide="@cat.Icon" class="w-6 h-6"></i>
+                </span>
+                <div class="min-w-0 flex-1">
+                    <h1 id="alertTitle" class="text-2xl font-semibold text-[#0a0a0a]">@cat.Label</h1>
+                    <p class="text-sm text-neutral-500 font-light mt-0.5">
+                        <a asp-controller="Vehicles" asp-action="Details" asp-route-id="@Model.VehicleId" class="underline underline-offset-4 hover:text-[#0a0a0a]">@Model.VehicleName</a>
+                        · reçue le @createdAt.ToString("dd/MM/yyyy à HH:mm")
+                    </p>
+                    <div class="flex flex-wrap gap-2 mt-3">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border @urg.Classes">
+                            <i data-lucide="@urg.Icon" class="w-3.5 h-3.5"></i>Urgence : @urg.Label
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border @st.Classes">
+                            <i data-lucide="@st.Icon" class="w-3.5 h-3.5"></i>@st.Label
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2 flex flex-wrap items-center gap-2">
+                    Message de la personne
+                    @if (Model.SenderName is not null)
+                    {
+                        <span class="normal-case tracking-normal inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-medium">
+                            <i data-lucide="user-check" class="w-3 h-3"></i>@Model.SenderName (a choisi de se présenter)
+                        </span>
+                    }
+                </h2>
+                @if (string.IsNullOrWhiteSpace(Model.Message))
+                {
+                    <p class="text-sm text-neutral-500 italic">Aucun message : seule la catégorie a été indiquée.</p>
+                }
+                else
+                {
+                    <blockquote class="p-4 rounded-2xl bg-neutral-50 border border-neutral-200/80 text-base text-[#0a0a0a] leading-relaxed whitespace-pre-line break-words">@Model.Message</blockquote>
+                }
+            </div>
+
+            <!-- Suivi -->
+            <ol class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm list-none m-0 p-0">
+                <li class="p-3.5 rounded-2xl border border-neutral-200/80 bg-neutral-50">
+                    <span class="text-xs text-neutral-400 flex items-center gap-1.5"><i data-lucide="inbox" class="w-3.5 h-3.5"></i>Reçue</span>
+                    <span class="font-medium">@createdAt.ToString("dd/MM HH:mm")</span>
+                </li>
+                <li class="p-3.5 rounded-2xl border border-neutral-200/80 bg-neutral-50">
+                    <span class="text-xs text-neutral-400 flex items-center gap-1.5"><i data-lucide="eye" class="w-3.5 h-3.5"></i>Vue</span>
+                    <span class="font-medium">@(seenAt?.ToString("dd/MM HH:mm") ?? "—")</span>
+                </li>
+                <li class="p-3.5 rounded-2xl border border-neutral-200/80 bg-neutral-50">
+                    <span class="text-xs text-neutral-400 flex items-center gap-1.5"><i data-lucide="check-circle" class="w-3.5 h-3.5"></i>Résolue</span>
+                    <span class="font-medium">@(resolvedAt?.ToString("dd/MM HH:mm") ?? "—")</span>
+                </li>
+            </ol>
+        </section>
+
+        <!-- ==================== CONVERSATION ANONYME ==================== -->
+        @if (Model.HasConversation)
+        {
+            <section id="conversation" class="lg:col-span-8 lg:row-start-2 bg-white border border-neutral-200 rounded-3xl flex flex-col scroll-mt-24" aria-labelledby="conversationTitle">
+                <div class="px-6 sm:px-8 py-4 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-3">
+                    <h2 id="conversationTitle" class="text-base font-semibold text-[#0a0a0a] flex items-center gap-2">
+                        <i data-lucide="messages-square" class="w-5 h-5"></i>Conversation avec @(Model.SenderName ?? "la personne")
+                    </h2>
+                    <span class="text-xs font-medium px-2.5 py-1 rounded-full border @(Model.ConversationOpen ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-neutral-100 text-neutral-500 border-neutral-200")">@conversationState</span>
+                </div>
+
+                <ol id="ownerMessageList" class="px-6 sm:px-8 py-5 space-y-3 max-h-[50vh] min-h-[140px] overflow-y-auto" aria-live="polite" aria-label="Messages">
+                    @foreach (var m in Model.ConversationMessages)
+                    {
+                        <li class="flex @(m.Mine ? "justify-end" : "justify-start")" data-id="@m.Id">
+                            <div class="max-w-[85%]">
+                                <p class="text-[11px] text-neutral-400 mb-1 @(m.Mine ? "text-end" : "")">@(m.Mine ? "Vous" : counterpart) · @m.Time</p>
+                                <p class="px-4 py-2.5 rounded-2xl text-sm whitespace-pre-line break-words @(m.Mine ? "bg-[#0a0a0a] text-white rounded-br-md" : "bg-neutral-100 text-[#0a0a0a] rounded-bl-md")">@m.Content</p>
+                            </div>
+                        </li>
+                    }
+                </ol>
+                <p id="ownerEmptyHint" class="px-8 pb-4 text-sm text-neutral-400 text-center @(Model.ConversationMessages.Count > 0 ? "hidden" : "")">
+                    Aucun message pour l'instant. Vous pouvez écrire à la personne pour la remercier ou lui poser une question.
+                </p>
+
+                @if (Model.ConversationOpen)
+                {
+                    <form asp-action="Reply" asp-route-id="@Model.Id" method="post" id="replyForm" class="border-t border-neutral-100 p-4 sm:p-5 space-y-2">
+                        <label for="replyMessage" class="sr-only">Votre réponse</label>
+                        <div class="flex items-end gap-2">
+                            <textarea id="replyMessage" name="message" rows="2" maxlength="300" required
+                                      class="flex-1 px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white resize-none focus:outline-none focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5 transition"
+                                      placeholder="Répondre à la personne…"></textarea>
+                            <button type="submit" id="replySend" aria-label="Envoyer"
+                                    class="h-11 w-11 rounded-xl bg-[#0a0a0a] text-white hover:bg-neutral-800 inline-flex items-center justify-center shrink-0 transition disabled:opacity-60">
+                                <i data-lucide="send" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <p class="text-xs text-neutral-400">300 caractères maximum. Vos numéros, e-mails et liens sont masqués : la personne ne connaîtra pas votre identité.</p>
+                    </form>
+                    <form asp-action="CloseConversation" asp-route-id="@Model.Id" method="post" class="px-4 sm:px-5 pb-4"
+                          data-confirm="La personne ne pourra plus vous écrire et ne verra plus les messages."
+                          data-confirm-title="Fermer la conversation ?" data-confirm-ok="Fermer" data-confirm-tone="danger">
+                        <button type="submit" class="text-xs font-medium text-neutral-500 hover:text-[#d92d20] inline-flex items-center gap-1.5 transition">
+                            <i data-lucide="message-circle-off" class="w-3.5 h-3.5"></i>Fermer la conversation
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <p class="border-t border-neutral-100 px-6 sm:px-8 py-4 text-sm text-neutral-500 flex items-center gap-2">
+                        <i data-lucide="lock" class="w-4 h-4"></i>Cette conversation est terminée : plus aucun message ne peut être envoyé.
+                    </p>
+                }
+            </section>
+        }
+
+        <!-- ==================== ACTIONS ==================== -->
+        <aside class="lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:row-span-2 space-y-5">
+            <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3" aria-labelledby="actionsTitle">
+                <h2 id="actionsTitle" class="text-base font-semibold text-[#0a0a0a]">Que voulez-vous faire ?</h2>
+
+                @if (Model.CanAcknowledge)
+                {
+                    <form asp-action="SetStatus" asp-route-id="@Model.Id" method="post">
+                        <input type="hidden" name="status" value="@AlertStatus.Acknowledged" />
+                        <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-medium border border-neutral-300 text-[#0a0a0a] hover:border-[#0a0a0a] inline-flex items-center justify-center gap-2 transition">
+                            <i data-lucide="thumbs-up" class="w-4 h-4"></i>J'ai pris en compte
+                        </button>
+                    </form>
+                }
+
+                @if (Model.CanResolve)
+                {
+                    <form asp-action="SetStatus" asp-route-id="@Model.Id" method="post">
+                        <input type="hidden" name="status" value="@AlertStatus.Resolved" />
+                        <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 inline-flex items-center justify-center gap-2 transition">
+                            <i data-lucide="check-circle" class="w-4 h-4"></i>Problème réglé
+                        </button>
+                    </form>
+                }
+
+                @if (Model.CanReport)
+                {
+                    <form asp-action="ReportAbuse" asp-route-id="@Model.Id" method="post" class="pt-3 border-t border-neutral-100"
+                          data-confirm="L'alerte sera retirée de votre liste. Si la même personne est signalée plusieurs fois, elle ne pourra plus envoyer d'alerte."
+                          data-confirm-title="Signaler cette alerte comme abus ?"
+                          data-confirm-ok="Oui, signaler"
+                          data-confirm-tone="danger">
+                        <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-sm font-medium text-[#d92d20] border border-[#fecdca] hover:bg-[#fef3f2] inline-flex items-center justify-center gap-2 transition">
+                            <i data-lucide="flag" class="w-4 h-4"></i>Signaler un abus
+                        </button>
+                    </form>
+                }
+
+                @if (!Model.CanAcknowledge && !Model.CanResolve && !Model.CanReport)
+                {
+                    <p class="text-sm text-neutral-500 flex items-center gap-2">
+                        <i data-lucide="@st.Icon" class="w-4 h-4"></i>
+                        @(Model.Status == AlertStatus.Resolved ? "Cette alerte est terminée." : "Aucune action possible sur cette alerte.")
+                    </p>
+                }
+            </section>
+
+            <section class="bg-[#0a0a0a] text-white rounded-3xl p-5 sm:p-6">
+                <h2 class="text-sm font-semibold flex items-center gap-2"><i data-lucide="eye-off" class="w-4 h-4"></i>Anonymat préservé</h2>
+                <p class="text-sm text-neutral-300 font-light mt-2 leading-relaxed">
+                    Vous ne connaissez pas l'identité de la personne, et elle ne connaît pas la vôtre. Les numéros, e-mails et liens écrits dans le message sont masqués automatiquement.
+                </p>
+            </section>
+        </aside>
+    </div>
+</div>
+
+@if (Model.HasConversation)
+{
+    @section Scripts {
+        <script>
+            // Conversation : nouveaux messages toutes les 10 s (pas quand l'onglet est caché)
+            (function () {
+                const list = document.getElementById('ownerMessageList');
+                const hint = document.getElementById('ownerEmptyHint');
+                if (!list) return;
+                const pollUrl = '@Url.Action("Messages", "Alerts", new { id = Model.Id })';
+                let lastId = @lastMessageId;
+                let open = @(Model.ConversationOpen ? "true" : "false");
+                let timer = null;
+
+                function scrollBottom() { list.scrollTop = list.scrollHeight; }
+                scrollBottom();
+
+                // textContent uniquement : jamais innerHTML sur du contenu utilisateur
+                function append(m) {
+                    if (list.querySelector('[data-id="' + m.id + '"]')) return;
+                    const li = document.createElement('li');
+                    li.className = 'flex ' + (m.mine ? 'justify-end' : 'justify-start');
+                    li.dataset.id = m.id;
+                    const wrap = document.createElement('div');
+                    wrap.className = 'max-w-[85%]';
+                    const meta = document.createElement('p');
+                    meta.className = 'text-[11px] text-neutral-400 mb-1' + (m.mine ? ' text-end' : '');
+                    meta.textContent = (m.mine ? 'Vous' : @Json.Serialize(counterpart)) + ' · ' + m.time;
+                    const bubble = document.createElement('p');
+                    bubble.className = 'px-4 py-2.5 rounded-2xl text-sm whitespace-pre-line break-words ' +
+                        (m.mine ? 'bg-[#0a0a0a] text-white rounded-br-md' : 'bg-neutral-100 text-[#0a0a0a] rounded-bl-md');
+                    bubble.textContent = m.content;
+                    wrap.append(meta, bubble);
+                    li.append(wrap);
+                    list.append(li);
+                    hint.classList.add('hidden');
+                }
+
+                function poll() {
+                    fetch(pollUrl + '?after=' + lastId, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+                        .then(function (r) { return r.ok && (r.headers.get('content-type') || '').indexOf('json') !== -1 ? r.json() : null; })
+                        .then(function (data) {
+                            if (!data) return;
+                            if (data.messages.length) {
+                                data.messages.forEach(function (m) { append(m); lastId = Math.max(lastId, m.id); });
+                                scrollBottom();
+                            }
+                            if (open && !data.open) { stop(); location.reload(); }   // expirée entre-temps
+                        })
+                        .catch(function () { });
+                }
+                function start() { if (!timer) timer = setInterval(poll, 10000); }
+                function stop() { clearInterval(timer); timer = null; }
+                document.addEventListener('visibilitychange', function () {
+                    if (document.hidden) { stop(); } else { poll(); start(); }
+                });
+                if (!document.hidden) start();
+
+                // Envoi : Entrée envoie, Maj+Entrée va à la ligne ; pas de double envoi
+                const form = document.getElementById('replyForm');
+                const textarea = document.getElementById('replyMessage');
+                if (form && textarea) {
+                    form.addEventListener('submit', function (e) {
+                        if (!textarea.value.trim()) { e.preventDefault(); textarea.focus(); return; }
+                        document.getElementById('replySend').disabled = true;
+                    });
+                    textarea.addEventListener('keydown', function (e) {
+                        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+                    });
+                }
+            })();
+        </script>
+    }
+}

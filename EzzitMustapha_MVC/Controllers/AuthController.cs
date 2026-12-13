@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using EzzitMustapha_MVC.Data;
 using EzzitMustapha_MVC.Entities;
 using EzzitMustapha_MVC.Entities.Enums;
+using EzzitMustapha_MVC.Extensions;
 using EzzitMustapha_MVC.Models;
 using EzzitMustapha_MVC.Services;
 using Microsoft.AspNetCore.Authentication;
@@ -49,7 +50,7 @@ namespace EzzitMustapha_MVC.Controllers
                 claims.Add(new Claim(ClaimTypes.Email, user.Email));
             }
 
-            if (!string.IsNullOrEmpty(user.PhoneNumber) && !user.PhoneNumber.StartsWith("NO_PHONE_"))
+            if (!string.IsNullOrEmpty(user.PhoneNumber) && !user.PhoneNumber.StartsWith("NO_PHONE_") && !user.PhoneNumber.StartsWith("OAUTH_"))
             {
                 claims.Add(new Claim(ClaimTypes.MobilePhone, user.PhoneNumber));
             }
@@ -60,11 +61,38 @@ namespace EzzitMustapha_MVC.Controllers
             HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal).GetAwaiter().GetResult();
         }
 
+        private IActionResult RedirigerSelonRole(UserRole role)
+        {
+            return role switch
+            {
+                UserRole.Admin => RedirectToAction("Index", "Admin"),
+                UserRole.Moderator => RedirectToAction("Index", "Moderator"),
+                _ => RedirectToAction("Index", "Dashboard")
+            };
+        }
+
+        private IActionResult? RedirigerSiDejaConnecte()
+        {
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                var roleClaim = User.FindFirstValue(ClaimTypes.Role);
+                if (Enum.TryParse<UserRole>(roleClaim, out var role))
+                {
+                    return RedirigerSelonRole(role);
+                }
+                return RedirectToAction("Index", "Dashboard");
+            }
+            return null;
+        }
+
         // ==================== CONNEXION ====================
 
         [HttpGet]
         public IActionResult Index()
         {
+            var redirect = RedirigerSiDejaConnecte();
+            if (redirect != null) return redirect;
+
             return View();
         }
 
@@ -81,35 +109,43 @@ namespace EzzitMustapha_MVC.Controllers
                 if (isEmailLogin)
                 {
                     var email = input.ToLower();
-                    user = _myDb.Users.FirstOrDefault(u => u.Email != null && u.Email.ToLower() == email);
+                    user = _myDb.Users.FirstOrDefault(u => !u.IsDeleted && u.Email != null && u.Email.ToLower() == email);
                 }
                 else
                 {
                     var phone = NormalizePhone(input);
-                    user = _myDb.Users.FirstOrDefault(u => u.PhoneNumber == phone);
+                    user = _myDb.Users.FirstOrDefault(u => !u.IsDeleted && u.PhoneNumber == phone);
                 }
 
                 if (user is null)
                 {
-                    ModelState.AddModelError("", "Identifiant ou mot de passe incorrect.");
+                    const string msg = "Identifiant ou mot de passe incorrect.";
+                    ModelState.AddModelError("", msg);
+                    this.ToastError(msg);
                     return View(model);
                 }
 
                 if (user.IsBlocked)
                 {
-                    ModelState.AddModelError("", "Votre compte est bloqué. " + user.BlockedReason);
+                    var msg = "Votre compte est bloqué. " + user.BlockedReason;
+                    ModelState.AddModelError("", msg);
+                    this.ToastError(msg);
                     return View(model);
                 }
 
                 if (user.LockoutEnd != null && user.LockoutEnd > DateTime.UtcNow)
                 {
-                    ModelState.AddModelError("", "Compte verrouillé temporairement. Réessayez plus tard.");
+                    const string msg = "Compte verrouillé temporairement. Réessayez plus tard.";
+                    ModelState.AddModelError("", msg);
+                    this.ToastWarning(msg);
                     return View(model);
                 }
 
                 if (string.IsNullOrEmpty(user.PasswordHash))
                 {
-                    ModelState.AddModelError("", "Ce compte utilise une connexion Google ou GitHub.");
+                    const string msg = "Ce compte utilise une connexion Google ou GitHub.";
+                    ModelState.AddModelError("", msg);
+                    this.ToastInfo(msg);
                     return View(model);
                 }
 
@@ -124,7 +160,9 @@ namespace EzzitMustapha_MVC.Controllers
                     }
                     _myDb.SaveChanges();
 
-                    ModelState.AddModelError("", "Identifiant ou mot de passe incorrect.");
+                    const string msg = "Identifiant ou mot de passe incorrect.";
+                    ModelState.AddModelError("", msg);
+                    this.ToastError(msg);
                     return View(model);
                 }
 
@@ -132,7 +170,9 @@ namespace EzzitMustapha_MVC.Controllers
                 {
                     if (string.IsNullOrEmpty(user.Email))
                     {
-                        ModelState.AddModelError("", "Aucune adresse e-mail associée à ce compte.");
+                        const string msg = "Aucune adresse e-mail associée à ce compte.";
+                        ModelState.AddModelError("", msg);
+                        this.ToastError(msg);
                         return View(model);
                     }
 
@@ -140,14 +180,14 @@ namespace EzzitMustapha_MVC.Controllers
                         || user.EmailVerificationTokenExpiresAt == null
                         || user.EmailVerificationTokenExpiresAt <= DateTime.UtcNow;
 
-                    // Cas 1 : Le lien est encore valide -> on ne renvoie rien
                     if (!lienExpireOuAbsent)
                     {
-                        ModelState.AddModelError("", "Votre compte n'est pas encore activé. Cliquez sur le lien déjà envoyé à " + user.Email + ".");
+                        var msg = "Votre compte n'est pas encore activé. Cliquez sur le lien déjà envoyé à " + user.Email + ".";
+                        ModelState.AddModelError("", msg);
+                        this.ToastWarning(msg);
                         return View(model);
                     }
 
-                    // Cas 2 : Le lien est expiré -> on génère un nouveau lien et on le renvoie
                     using var transaction = _myDb.Database.BeginTransaction();
                     try
                     {
@@ -161,13 +201,17 @@ namespace EzzitMustapha_MVC.Controllers
 
                         transaction.Commit();
 
-                        ModelState.AddModelError("", "Votre précédent lien d'activation avait expiré. Un nouveau lien vient d'être envoyé à " + user.Email + ".");
+                        var msg = "Votre précédent lien d'activation avait expiré. Un nouveau lien vient d'être envoyé à " + user.Email + ".";
+                        ModelState.AddModelError("", msg);
+                        this.ToastInfo(msg);
                         return View(model);
                     }
                     catch
                     {
                         transaction.Rollback();
-                        ModelState.AddModelError("", "Votre lien d'activation a expiré, mais l'envoi du nouveau lien a échoué. Réessayez.");
+                        const string msg = "Votre lien d'activation a expiré, mais l'envoi du nouveau lien a échoué. Réessayez.";
+                        ModelState.AddModelError("", msg);
+                        this.ToastError(msg);
                         return View(model);
                     }
                 }
@@ -178,7 +222,9 @@ namespace EzzitMustapha_MVC.Controllers
                 _myDb.SaveChanges();
 
                 ConnecterUtilisateur(user);
-                return RedirectToAction("Index", "Test");
+                var firstName = user.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? user.FullName;
+                this.ToastSuccess($"Bienvenue {firstName} !");
+                return RedirigerSelonRole(user.Role);
             }
 
             return View(model);
@@ -189,6 +235,9 @@ namespace EzzitMustapha_MVC.Controllers
         [HttpGet]
         public IActionResult Register()
         {
+            var redirect = RedirigerSiDejaConnecte();
+            if (redirect != null) return redirect;
+
             return View();
         }
 
@@ -204,15 +253,19 @@ namespace EzzitMustapha_MVC.Controllers
                     ? NormalizePhone(model.PhoneNumber!)
                     : "NO_PHONE_" + Guid.NewGuid().ToString("N").Substring(0, 11);
 
-                if (_myDb.Users.Any(u => u.Email != null && u.Email.ToLower() == email))
+                if (_myDb.Users.Any(u => !u.IsDeleted && u.Email != null && u.Email.ToLower() == email))
                 {
-                    ModelState.AddModelError("Email", "Cette adresse e-mail est déjà utilisée.");
+                    const string msg = "Cette adresse e-mail est déjà utilisée.";
+                    ModelState.AddModelError("Email", msg);
+                    this.ToastError(msg);
                     return View(model);
                 }
 
-                if (hasPhone && _myDb.Users.Any(u => u.PhoneNumber == phone))
+                if (hasPhone && _myDb.Users.Any(u => !u.IsDeleted && u.PhoneNumber == phone))
                 {
-                    ModelState.AddModelError("PhoneNumber", "Ce numéro de téléphone est déjà utilisé.");
+                    const string msg = "Ce numéro de téléphone est déjà utilisé.";
+                    ModelState.AddModelError("PhoneNumber", msg);
+                    this.ToastError(msg);
                     return View(model);
                 }
 
@@ -244,13 +297,15 @@ namespace EzzitMustapha_MVC.Controllers
 
                     transaction.Commit();
 
-                    TempData["Success"] = "Compte créé ! Un lien d'activation vient d'être envoyé à " + email + ".";
+                    this.ToastSuccess("Compte créé ! Un lien d'activation vient d'être envoyé à " + email + ".");
                     return RedirectToAction("Index");
                 }
                 catch
                 {
                     transaction.Rollback();
-                    ModelState.AddModelError("", "Une erreur est survenue lors de l'envoi de l'e-mail de vérification. Aucun compte n'a été créé.");
+                    const string msg = "Une erreur est survenue lors de l'envoi de l'e-mail de vérification. Aucun compte n'a été créé.";
+                    ModelState.AddModelError("", msg);
+                    this.ToastError(msg);
                     return View(model);
                 }
             }
@@ -265,26 +320,26 @@ namespace EzzitMustapha_MVC.Controllers
         {
             if (string.IsNullOrWhiteSpace(token))
             {
-                TempData["Error"] = "Lien d'activation invalide.";
+                this.ToastError("Lien d'activation invalide.");
                 return RedirectToAction("Index");
             }
 
             using var transaction = _myDb.Database.BeginTransaction();
             try
             {
-                var user = _myDb.Users.FirstOrDefault(u => u.EmailVerificationToken == token);
+                var user = _myDb.Users.FirstOrDefault(u => !u.IsDeleted && u.EmailVerificationToken == token);
 
                 if (user == null)
                 {
                     transaction.Rollback();
-                    TempData["Error"] = "Ce lien d'activation est invalide ou a déjà été utilisé.";
+                    this.ToastError("Ce lien d'activation est invalide ou a déjà été utilisé.");
                     return RedirectToAction("Index");
                 }
 
                 if (user.EmailVerificationTokenExpiresAt != null && user.EmailVerificationTokenExpiresAt < DateTime.UtcNow)
                 {
                     transaction.Rollback();
-                    TempData["Error"] = "Ce lien d'activation a expiré.";
+                    this.ToastWarning("Ce lien d'activation a expiré.");
                     return RedirectToAction("Index");
                 }
 
@@ -295,13 +350,13 @@ namespace EzzitMustapha_MVC.Controllers
 
                 transaction.Commit();
 
-                TempData["Success"] = "Votre compte Nbehni est activé ! Vous pouvez maintenant vous connecter.";
+                this.ToastSuccess("Votre compte Nbehni est activé ! Vous pouvez maintenant vous connecter.");
                 return RedirectToAction("Index");
             }
             catch
             {
                 transaction.Rollback();
-                TempData["Error"] = "Erreur lors de l'activation du compte.";
+                this.ToastError("Erreur lors de l'activation du compte.");
                 return RedirectToAction("Index");
             }
         }
@@ -323,7 +378,7 @@ namespace EzzitMustapha_MVC.Controllers
             var result = HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme).GetAwaiter().GetResult();
             if (!result.Succeeded || result.Principal == null)
             {
-                TempData["Error"] = "Échec de l'authentification externe.";
+                this.ToastError("Échec de l'authentification externe.");
                 return RedirectToAction("Index");
             }
 
@@ -332,14 +387,14 @@ namespace EzzitMustapha_MVC.Controllers
 
             if (string.IsNullOrEmpty(email))
             {
-                TempData["Error"] = "Impossible de récupérer votre adresse e-mail.";
+                this.ToastError("Impossible de récupérer votre adresse e-mail.");
                 return RedirectToAction("Index");
             }
 
             using var transaction = _myDb.Database.BeginTransaction();
             try
             {
-                var user = _myDb.Users.FirstOrDefault(u => u.Email != null && u.Email.ToLower() == email);
+                var user = _myDb.Users.FirstOrDefault(u => !u.IsDeleted && u.Email != null && u.Email.ToLower() == email);
 
                 if (user == null)
                 {
@@ -363,7 +418,7 @@ namespace EzzitMustapha_MVC.Controllers
                     {
                         transaction.Rollback();
                         HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).GetAwaiter().GetResult();
-                        TempData["Error"] = "Votre compte est bloqué.";
+                        this.ToastError("Votre compte est bloqué.");
                         return RedirectToAction("Index");
                     }
                     user.EmailConfirmed = true;
@@ -374,12 +429,14 @@ namespace EzzitMustapha_MVC.Controllers
                 transaction.Commit();
 
                 ConnecterUtilisateur(user);
-                return RedirectToAction("Index", "Test");
+                var firstName = user.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? user.FullName;
+                this.ToastSuccess($"Bienvenue {firstName} !");
+                return RedirigerSelonRole(user.Role);
             }
             catch
             {
                 transaction.Rollback();
-                TempData["Error"] = "Erreur lors de la connexion externe.";
+                this.ToastError("Erreur lors de la connexion externe.");
                 return RedirectToAction("Index");
             }
         }
@@ -391,6 +448,7 @@ namespace EzzitMustapha_MVC.Controllers
         public IActionResult Logout()
         {
             HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).GetAwaiter().GetResult();
+            this.ToastInfo("Vous avez été déconnecté.");
             return RedirectToAction("Index");
         }
 
@@ -412,21 +470,21 @@ namespace EzzitMustapha_MVC.Controllers
             }
 
             var email = model.Email.Trim().ToLower();
-            var user = _myDb.Users.FirstOrDefault(u => u.Email != null && u.Email.ToLower() == email);
+            var user = _myDb.Users.FirstOrDefault(u => !u.IsDeleted && u.Email != null && u.Email.ToLower() == email);
 
-            // Message neutre pour éviter l'énumération des comptes existants
             const string genericMessage = "Si un compte actif est associé à cette adresse e-mail, un lien de réinitialisation vient d'être envoyé.";
 
             if (user == null || user.IsBlocked)
             {
-                TempData["Success"] = genericMessage;
+                this.ToastSuccess(genericMessage);
                 return RedirectToAction("Index");
             }
 
-            // Compte créé uniquement via Google/GitHub sans mot de passe local
             if (string.IsNullOrEmpty(user.PasswordHash))
             {
-                ModelState.AddModelError("", "Ce compte utilise uniquement la connexion Google ou GitHub.");
+                const string msg = "Ce compte utilise uniquement la connexion Google ou GitHub.";
+                ModelState.AddModelError("", msg);
+                this.ToastInfo(msg);
                 return View(model);
             }
 
@@ -443,13 +501,15 @@ namespace EzzitMustapha_MVC.Controllers
 
                 transaction.Commit();
 
-                TempData["Success"] = genericMessage;
+                this.ToastSuccess(genericMessage);
                 return RedirectToAction("Index");
             }
             catch
             {
                 transaction.Rollback();
-                ModelState.AddModelError("", "Impossible d'envoyer l'e-mail de réinitialisation pour le moment. Réessayez.");
+                const string msg = "Impossible d'envoyer l'e-mail de réinitialisation pour le moment. Réessayez.";
+                ModelState.AddModelError("", msg);
+                this.ToastError(msg);
                 return View(model);
             }
         }
@@ -459,14 +519,14 @@ namespace EzzitMustapha_MVC.Controllers
         {
             if (string.IsNullOrWhiteSpace(token))
             {
-                TempData["Error"] = "Lien de réinitialisation invalide.";
+                this.ToastError("Lien de réinitialisation invalide.");
                 return RedirectToAction("Index");
             }
 
-            var user = _myDb.Users.FirstOrDefault(u => u.PasswordResetToken == token);
+            var user = _myDb.Users.FirstOrDefault(u => !u.IsDeleted && u.PasswordResetToken == token);
             if (user == null || user.PasswordResetTokenExpiresAt == null || user.PasswordResetTokenExpiresAt <= DateTime.UtcNow)
             {
-                TempData["Error"] = "Ce lien de réinitialisation est invalide ou a expiré.";
+                this.ToastWarning("Ce lien de réinitialisation est invalide ou a expiré.");
                 return RedirectToAction("Index");
             }
 
@@ -485,12 +545,12 @@ namespace EzzitMustapha_MVC.Controllers
             using var transaction = _myDb.Database.BeginTransaction();
             try
             {
-                var user = _myDb.Users.FirstOrDefault(u => u.PasswordResetToken == model.Token);
+                var user = _myDb.Users.FirstOrDefault(u => !u.IsDeleted && u.PasswordResetToken == model.Token);
 
                 if (user == null || user.PasswordResetTokenExpiresAt == null || user.PasswordResetTokenExpiresAt <= DateTime.UtcNow)
                 {
                     transaction.Rollback();
-                    TempData["Error"] = "Ce lien de réinitialisation est invalide ou a expiré.";
+                    this.ToastWarning("Ce lien de réinitialisation est invalide ou a expiré.");
                     return RedirectToAction("Index");
                 }
 
@@ -499,7 +559,6 @@ namespace EzzitMustapha_MVC.Controllers
                 user.PasswordResetTokenExpiresAt = null;
                 user.FailedLoginCount = 0;
                 user.LockoutEnd = null;
-                // Si l'utilisateur prouve qu'il possède la boîte mail via ce lien, son e-mail est confirmé
                 user.EmailConfirmed = true;
                 user.EmailVerificationToken = null;
                 user.EmailVerificationTokenExpiresAt = null;
@@ -507,15 +566,26 @@ namespace EzzitMustapha_MVC.Controllers
                 _myDb.SaveChanges();
                 transaction.Commit();
 
-                TempData["Success"] = "Votre mot de passe a été modifié avec succès. Vous pouvez maintenant vous connecter.";
+                this.ToastSuccess("Votre mot de passe a été modifié avec succès. Vous pouvez maintenant vous connecter.");
                 return RedirectToAction("Index");
             }
             catch
             {
                 transaction.Rollback();
-                ModelState.AddModelError("", "Une erreur est survenue lors de la mise à jour du mot de passe.");
+                const string msg = "Une erreur est survenue lors de la mise à jour du mot de passe.";
+                ModelState.AddModelError("", msg);
+                this.ToastError(msg);
                 return View(model);
             }
+        }
+
+        // ==================== ACCES REFUSE (403) ====================
+
+        [HttpGet]
+        public IActionResult AccessDenied()
+        {
+            Response.StatusCode = StatusCodes.Status403Forbidden;
+            return View();
         }
     }
 }

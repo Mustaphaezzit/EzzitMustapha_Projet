@@ -81,5 +81,90 @@ namespace EzzitMustapha_MVC.Services
 
             EnvoyerEmail(toEmail, subject, body);
         }
+
+        // Décision de l'équipe sur la carte grise d'un véhicule (validée ou refusée)
+        public void EnvoyerDecisionVehicule(string toEmail, string fullName, string vehicule, bool approuve, string? motif, string lienVehicule)
+        {
+            var nom = WebUtility.HtmlEncode(fullName);
+            var veh = WebUtility.HtmlEncode(vehicule);
+
+            var subject = approuve
+                ? "Nbehni — Votre véhicule est validé"
+                : "Nbehni — Votre carte grise n'a pas pu être validée";
+
+            var contenu = approuve
+                ? $@"<p style='font-size:14px;color:#525252;line-height:1.6;'>
+                        Bonne nouvelle : votre <strong>{veh}</strong> a été validé par l'équipe Nbehni.<br/>
+                        Votre QR Code est prêt. Imprimez-le et collez-le sur votre pare-brise pour recevoir les alertes anonymes.
+                     </p>"
+                : $@"<p style='font-size:14px;color:#525252;line-height:1.6;'>
+                        La carte grise envoyée pour votre <strong>{veh}</strong> n'a pas pu être validée.
+                     </p>
+                     <div style='background:#fef3f2;border:1px solid #fecdca;color:#b42318;border-radius:12px;padding:14px;font-size:14px;line-height:1.5;'>
+                        <strong>Motif :</strong> {WebUtility.HtmlEncode(motif ?? "")}
+                     </div>
+                     <p style='font-size:14px;color:#525252;line-height:1.6;'>
+                        Vous pouvez envoyer un nouveau document depuis la page de votre véhicule.
+                     </p>";
+
+            var body = $@"
+                <div style='font-family:Poppins,Arial,sans-serif;max-width:520px;margin:auto;padding:28px;border:1px solid #e5e5e5;border-radius:16px;color:#0a0a0a;'>
+                    <div style='font-weight:700;font-size:20px;letter-spacing:1px;margin-bottom:20px;'>NBEHNI.</div>
+                    <h2 style='font-size:20px;margin:0 0 12px;'>{(approuve ? "Véhicule validé" : "Vérification refusée")}</h2>
+                    <p style='font-size:14px;color:#525252;line-height:1.6;'>Bonjour <strong>{nom}</strong>,</p>
+                    {contenu}
+                    <div style='margin:26px 0;text-align:center;'>
+                        <a href='{lienVehicule}' style='display:inline-block;background:#0a0a0a;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:12px;font-size:14px;font-weight:500;'>
+                            {(approuve ? "Voir mon QR Code" : "Envoyer un nouveau document")}
+                        </a>
+                    </div>
+                    <p style='font-size:12px;color:#737373;line-height:1.5;'>
+                        Pour votre sécurité, la carte grise a été supprimée de nos serveurs après examen.
+                    </p>
+                </div>";
+
+            EnvoyerEmail(toEmail, subject, body);
+        }
+
+        // Nouvelle alerte urgente : texte neutre (catégorie, urgence, véhicule) + lien vers l'espace connecté.
+        // Jamais le message du passant dans l'e-mail.
+        public void EnvoyerNouvelleAlerte(string toEmail, string fullName, string vehicule, string categorie, string urgence, bool critique, string lienAlerte)
+        {
+            var nom = WebUtility.HtmlEncode(fullName);
+            var veh = WebUtility.HtmlEncode(vehicule);
+            var cat = WebUtility.HtmlEncode(categorie);
+            var urg = WebUtility.HtmlEncode(urgence);
+
+            var subject = critique
+                ? $"Nbehni — Alerte critique sur votre {vehicule}"
+                : $"Nbehni — Nouvelle alerte sur votre {vehicule}";
+
+            var badge = critique
+                ? "background:#fef3f2;border:1px solid #fecdca;color:#b42318;"
+                : "background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;";
+
+            var body = $@"
+                <div style='font-family:Poppins,Arial,sans-serif;max-width:520px;margin:auto;padding:28px;border:1px solid #e5e5e5;border-radius:16px;color:#0a0a0a;'>
+                    <div style='font-weight:700;font-size:20px;letter-spacing:1px;margin-bottom:20px;'>NBEHNI.</div>
+                    <h2 style='font-size:20px;margin:0 0 12px;'>Quelqu'un vous a prévenu</h2>
+                    <p style='font-size:14px;color:#525252;line-height:1.6;'>Bonjour <strong>{nom}</strong>,</p>
+                    <p style='font-size:14px;color:#525252;line-height:1.6;'>
+                        Une personne a scanné le QR Code de votre <strong>{veh}</strong> et vous a envoyé une alerte.
+                    </p>
+                    <div style='{badge}border-radius:12px;padding:14px;font-size:14px;line-height:1.5;'>
+                        <strong>{cat}</strong> · urgence {urg}
+                    </div>
+                    <div style='margin:26px 0;text-align:center;'>
+                        <a href='{lienAlerte}' style='display:inline-block;background:#0a0a0a;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:12px;font-size:14px;font-weight:500;'>
+                            Lire l'alerte
+                        </a>
+                    </div>
+                    <p style='font-size:12px;color:#737373;line-height:1.5;'>
+                        Le message se lit dans votre espace Nbehni, après connexion. L'identité de la personne, comme la vôtre, reste cachée.
+                    </p>
+                </div>";
+
+            EnvoyerEmail(toEmail, subject, body);
+        }
     }
 }

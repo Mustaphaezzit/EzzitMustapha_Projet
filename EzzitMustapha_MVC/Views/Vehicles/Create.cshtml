@@ -1,0 +1,682 @@
+﻿@model EzzitMustapha_MVC.Models.VehicleCreateViewModel
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = "Ajouter un véhicule";
+    ViewData["ActiveNav"] = "vehicles";
+    const string inputClass = "w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-none focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5 transition";
+    var hadServerErrors = !ViewData.ModelState.IsValid;
+
+    // Nom affiché + teinte de la pastille
+    var colors = new[]
+    {
+        (Name: "Blanc",    Hex: "#f5f5f5"),
+        (Name: "Noir",     Hex: "#111827"),
+        (Name: "Gris",     Hex: "#9ca3af"),
+        (Name: "Argent",   Hex: "#d1d5db"),
+        (Name: "Bleu",     Hex: "#2563eb"),
+        (Name: "Rouge",    Hex: "#dc2626"),
+        (Name: "Bordeaux", Hex: "#7f1d1d"),
+        (Name: "Vert",     Hex: "#16a34a"),
+        (Name: "Jaune",    Hex: "#eab308"),
+        (Name: "Orange",   Hex: "#f97316"),
+        (Name: "Marron",   Hex: "#78350f"),
+        (Name: "Beige",    Hex: "#d6c3a3"),
+        (Name: "Violet",   Hex: "#7c3aed"),
+        (Name: "Rose",     Hex: "#ec4899")
+    };
+}
+
+<style>
+    .validation-summary-valid { display: none; }
+    .validation-summary-errors ul { list-style: none; margin: 0; padding: 0; }
+    .input-validation-error { border-color: #d92d20 !important; background-color: #fffafa !important; }
+    .is-invalid-zone { border-color: #d92d20 !important; background-color: #fffafa !important; }
+
+    /* Checkbox noire personnalisée (identique à Register) */
+    .nbehni-checkbox {
+        appearance: none;
+        -webkit-appearance: none;
+        width: 1.125rem;
+        height: 1.125rem;
+        border-radius: 0.375rem;
+        border: 1.5px solid #d4d4d4;
+        background-color: #ffffff;
+        display: inline-grid;
+        place-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        flex-shrink: 0;
+    }
+    .nbehni-checkbox:hover { border-color: #0a0a0a; }
+    .nbehni-checkbox:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(10, 10, 10, 0.08); border-color: #0a0a0a; }
+    .nbehni-checkbox:checked { background-color: #0a0a0a; border-color: #0a0a0a; }
+    .nbehni-checkbox:checked::before {
+        content: "";
+        width: 0.625rem;
+        height: 0.625rem;
+        background-color: #ffffff;
+        clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    }
+    .nbehni-checkbox.input-validation-error { border-color: #d92d20 !important; }
+
+    /* Sélecteur de couleur personnalisé */
+    #colorTrigger[aria-expanded="true"] { border-color: #0a0a0a; box-shadow: 0 0 0 4px rgba(10, 10, 10, 0.05); }
+    #colorTrigger[aria-expanded="true"] .color-chevron { transform: rotate(180deg); }
+    .color-chevron { transition: transform .15s ease; }
+    .color-opt.is-active { background-color: #f5f5f5; }
+    .color-opt[aria-selected="true"] { font-weight: 600; }
+    .color-dot { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14); }
+    .color-dot-other { background: conic-gradient(#ef4444, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444); }
+</style>
+
+<div class="w-full">
+    <div class="mb-6">
+        <a asp-controller="Vehicles" asp-action="Index" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 mb-3 transition">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            <span>Retour à mes véhicules</span>
+        </a>
+        <h1 class="text-2xl sm:text-3xl font-semibold text-[#0a0a0a] mb-1">Ajouter un véhicule</h1>
+        <p class="text-sm text-neutral-500 font-light">
+            Renseignez votre véhicule et joignez votre carte grise pour validation. L'aperçu se met à jour pendant que vous remplissez.
+        </p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ==================== FORMULAIRE ==================== -->
+        <form id="vehicleForm" asp-controller="Vehicles" asp-action="Create" method="post" enctype="multipart/form-data" novalidate
+              class="lg:col-span-7 bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8 space-y-7">
+
+            <div asp-validation-summary="All" role="alert"
+                 class="bg-[#fef3f2] border border-[#fecdca] text-[#d92d20] px-4 py-3 rounded-xl text-sm"></div>
+
+            <!-- 1. Véhicule -->
+            <fieldset class="space-y-5">
+                <legend class="flex items-center gap-2.5 text-base font-semibold text-[#0a0a0a] mb-1">
+                    <span class="w-6 h-6 rounded-full bg-[#0a0a0a] text-white text-xs inline-flex items-center justify-center" aria-hidden="true">1</span>
+                    Votre véhicule
+                </legend>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <div>
+                        <label asp-for="Brand" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">
+                            Marque <span class="text-[#d92d20]" aria-hidden="true">*</span>
+                        </label>
+                        <input asp-for="Brand" list="brandList" autocomplete="off" placeholder="Ex : Dacia" class="@inputClass" />
+                        <datalist id="brandList">
+                            <option value="Dacia"></option><option value="Renault"></option><option value="Peugeot"></option>
+                            <option value="Citroën"></option><option value="Fiat"></option><option value="Hyundai"></option>
+                            <option value="Kia"></option><option value="Toyota"></option><option value="Volkswagen"></option>
+                            <option value="Ford"></option><option value="Opel"></option><option value="Mercedes-Benz"></option>
+                            <option value="BMW"></option><option value="Audi"></option><option value="Nissan"></option>
+                            <option value="Suzuki"></option><option value="Skoda"></option><option value="Seat"></option>
+                            <option value="Mazda"></option><option value="Chevrolet"></option>
+                        </datalist>
+                        <span asp-validation-for="Brand" class="text-xs text-[#d92d20] mt-1 block empty:hidden"></span>
+                    </div>
+
+                    <div>
+                        <label asp-for="Model" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">
+                            Modèle <span class="text-[#d92d20]" aria-hidden="true">*</span>
+                        </label>
+                        <input asp-for="Model" autocomplete="off" placeholder="Ex : Sandero Stepway" class="@inputClass" />
+                        <span asp-validation-for="Model" class="text-xs text-[#d92d20] mt-1 block empty:hidden"></span>
+                    </div>
+
+                    <!-- Couleur : sélecteur personnalisé (la valeur envoyée au serveur est le champ caché "Color") -->
+                    <div>
+                        <label id="colorLabel" for="colorTrigger" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">
+                            Couleur <span class="text-[#d92d20]" aria-hidden="true">*</span>
+                        </label>
+
+                        <div id="colorPicker" class="relative">
+                            <input asp-for="Color" type="hidden" />
+
+                            <button type="button" id="colorTrigger"
+                                    role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="colorList"
+                                    aria-labelledby="colorLabel colorLabelText"
+                                    class="@inputClass flex items-center gap-3 text-left cursor-pointer">
+                                <span id="colorSwatch" class="color-dot w-5 h-5 rounded-full bg-white shrink-0" aria-hidden="true"></span>
+                                <span id="colorLabelText" class="flex-1 truncate text-neutral-400">Sélectionnez une couleur</span>
+                                <i data-lucide="chevron-down" class="color-chevron w-4 h-4 text-neutral-400 shrink-0"></i>
+                            </button>
+
+                            <ul id="colorList" role="listbox" tabindex="-1" aria-labelledby="colorLabel"
+                                class="hidden absolute left-0 right-0 z-30 max-h-80 overflow-auto bg-white border border-neutral-200 rounded-2xl shadow-xl p-1.5 grid grid-cols-2 gap-1 list-none m-0 focus:outline-none">
+                                @for (var i = 0; i < colors.Length; i++)
+                                {
+                                    <li id="colorOpt@(i)" role="option" aria-selected="false"
+                                        data-value="@colors[i].Name" data-hex="@colors[i].Hex"
+                                        class="color-opt flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-[#0a0a0a] cursor-pointer">
+                                        <span class="color-dot w-5 h-5 rounded-full shrink-0" style="background-color:@colors[i].Hex" aria-hidden="true"></span>
+                                        <span class="flex-1 truncate">@colors[i].Name</span>
+                                        <i data-lucide="check" class="opt-check invisible w-4 h-4 text-[#0a0a0a] shrink-0"></i>
+                                    </li>
+                                }
+                                <li id="colorOptOther" role="option" aria-selected="false" data-value="" data-hex="" data-other="true"
+                                    class="color-opt col-span-2 flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-[#0a0a0a] cursor-pointer border-t border-neutral-100 mt-1">
+                                    <span class="color-dot color-dot-other w-5 h-5 rounded-full shrink-0" aria-hidden="true"></span>
+                                    <span class="flex-1 truncate">Autre couleur…</span>
+                                    <i data-lucide="check" class="opt-check invisible w-4 h-4 text-[#0a0a0a] shrink-0"></i>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div id="colorOtherWrap" class="hidden mt-2">
+                            <input id="colorOther" type="text" maxlength="30" autocomplete="off"
+                                   placeholder="Ex : Gris Comète, Bleu nuit…" aria-label="Nom de la couleur" class="@inputClass" />
+                        </div>
+
+                        <span asp-validation-for="Color" class="text-xs text-[#d92d20] mt-1 block empty:hidden"></span>
+                    </div>
+
+                    <div>
+                        <label asp-for="Year" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">
+                            Année <span class="font-normal text-neutral-400">(optionnel)</span>
+                        </label>
+                        <input asp-for="Year" type="number" inputmode="numeric" min="1950" max="@(DateTime.UtcNow.Year + 1)" placeholder="Ex : 2022" class="@inputClass" />
+                        <span asp-validation-for="Year" class="text-xs text-[#d92d20] mt-1 block empty:hidden"></span>
+                    </div>
+                </div>
+
+                <div>
+                    <label asp-for="LicensePlate" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">
+                        Plaque d'immatriculation <span class="text-[#d92d20]" aria-hidden="true">*</span>
+                    </label>
+                    <input asp-for="LicensePlate" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="Ex : 12345-A-6"
+                           class="@inputClass font-mono tracking-wider uppercase" />
+                    <p class="text-[11px] text-neutral-400 mt-1 flex items-center gap-1.5">
+                        <i data-lucide="lock" class="w-3 h-3"></i>
+                        Confidentiel : jamais affichée lorsqu'une personne scanne votre QR Code.
+                    </p>
+                    <span asp-validation-for="LicensePlate" class="text-xs text-[#d92d20] mt-1 block empty:hidden"></span>
+                </div>
+            </fieldset>
+
+            <hr class="border-neutral-100" />
+
+            <!-- 2. Carte grise -->
+            <fieldset class="space-y-4">
+                <legend class="flex items-center gap-2.5 text-base font-semibold text-[#0a0a0a] mb-1">
+                    <span class="w-6 h-6 rounded-full bg-[#0a0a0a] text-white text-xs inline-flex items-center justify-center" aria-hidden="true">2</span>
+                    <span>Votre carte grise <span class="text-[#d92d20]" aria-hidden="true">*</span></span>
+                </legend>
+
+                <label id="dropZone" for="RegistrationDocument"
+                       class="block border-2 border-dashed border-neutral-300 rounded-2xl p-5 text-center cursor-pointer bg-neutral-50 hover:border-[#0a0a0a] hover:bg-white focus-within:border-[#0a0a0a] focus-within:ring-4 focus-within:ring-black/5 transition">
+                    <input asp-for="RegistrationDocument" type="file" class="sr-only"
+                           accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" />
+
+                    <div id="dropIdle">
+                        <span class="w-11 h-11 rounded-2xl bg-white border border-neutral-200 inline-flex items-center justify-center mb-3">
+                            <i data-lucide="upload" class="w-5 h-5 text-neutral-600"></i>
+                        </span>
+                        <p class="text-sm font-medium text-[#0a0a0a]">Glissez votre carte grise ici ou <span class="underline underline-offset-4">parcourez</span></p>
+                        <p class="text-[11px] text-neutral-400 mt-1">PDF, JPG, PNG ou WEBP · 5 Mo maximum</p>
+                        @if (hadServerErrors)
+                        {
+                            <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-3 inline-block">
+                                Pour votre sécurité, le navigateur ne conserve pas le fichier : sélectionnez-le à nouveau.
+                            </p>
+                        }
+                    </div>
+
+                    <div id="dropFile" class="hidden flex items-center gap-4 text-left">
+                        <span id="dropThumbBox" class="w-14 h-14 rounded-xl bg-white border border-neutral-200 overflow-hidden inline-flex items-center justify-center shrink-0">
+                            <img id="dropThumb" alt="Aperçu de la carte grise" class="hidden w-full h-full object-cover" />
+                            <i id="dropPdfIcon" data-lucide="file-text" class="w-6 h-6 text-neutral-500"></i>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span id="dropName" class="block text-sm font-medium text-[#0a0a0a] truncate"></span>
+                            <span id="dropMeta" class="block text-[11px] text-neutral-400 mt-0.5"></span>
+                        </span>
+                        <button type="button" id="dropRemove"
+                                class="shrink-0 px-3 py-2 text-xs font-medium text-neutral-600 hover:text-[#d92d20] rounded-lg hover:bg-neutral-100 transition">
+                            Retirer
+                        </button>
+                    </div>
+                </label>
+                <span asp-validation-for="RegistrationDocument" id="docError" class="text-xs text-[#d92d20] block empty:hidden"></span>
+
+                <div class="flex items-start gap-3 bg-neutral-50 border border-neutral-200 rounded-2xl p-4">
+                    <i data-lucide="shield-check" class="w-5 h-5 shrink-0 mt-0.5 text-neutral-700"></i>
+                    <p class="text-xs text-neutral-600 leading-relaxed">
+                        Votre carte grise est stockée de façon sécurisée. Elle n'est visible que par l'équipe Nbehni qui la vérifie, jamais par un autre utilisateur ni par une personne qui scanne votre QR Code.
+                    </p>
+                </div>
+
+                <div>
+                    <label class="flex items-start gap-3 cursor-pointer select-none">
+                        <input asp-for="AcceptDocumentReview" type="checkbox" class="nbehni-checkbox mt-0.5" />
+                        <span class="text-xs text-neutral-600 leading-relaxed">
+                            J'atteste être le propriétaire ou conducteur autorisé de ce véhicule et j'accepte que ma carte grise soit vérifiée par l'équipe Nbehni. <span class="text-[#d92d20] font-semibold" aria-hidden="true">*</span>
+                        </span>
+                    </label>
+                    <span asp-validation-for="AcceptDocumentReview" class="text-xs text-[#d92d20] mt-1 block empty:hidden"></span>
+                </div>
+            </fieldset>
+
+            <div class="pt-5 border-t border-neutral-100 flex items-center justify-end gap-3">
+                <a asp-controller="Vehicles" asp-action="Index"
+                   class="px-5 py-3 text-sm font-medium text-neutral-600 hover:text-[#0a0a0a] rounded-xl hover:bg-neutral-100 transition">
+                    Annuler
+                </a>
+                <button type="submit" id="submitBtn"
+                        class="px-6 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed">
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                    <span id="submitBtnText">Enregistrer le véhicule</span>
+                </button>
+            </div>
+        </form>
+
+        <!-- ==================== APERÇU EN DIRECT ==================== -->
+        <aside class="lg:col-span-5 space-y-5 lg:sticky lg:top-24" aria-label="Aperçu en direct">
+
+            <!-- Fiche privée -->
+            <section class="bg-white border border-neutral-200 rounded-3xl p-6" aria-labelledby="pvTitle">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 id="pvTitle" class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Votre fiche (privée)</h2>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                        En attente de validation
+                    </span>
+                </div>
+
+                <div class="flex items-start gap-4">
+                    <span id="pvSwatch" class="w-12 h-12 rounded-2xl border border-neutral-200 bg-neutral-100 inline-flex items-center justify-center shrink-0 transition-colors">
+                        <i data-lucide="car" class="w-5 h-5 text-neutral-500 mix-blend-difference"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h3 id="pvName" class="text-lg font-semibold text-neutral-300 truncate">Marque Modèle</h3>
+                        <p id="pvSub" class="text-sm text-neutral-300 font-light">Couleur</p>
+                    </div>
+                </div>
+
+                <div dir="ltr" class="mt-5 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-mono font-semibold tracking-wider">
+                    <i data-lucide="shield" class="w-3.5 h-3.5 text-neutral-400"></i>
+                    <span id="pvPlate" class="text-neutral-300">12345-A-6</span>
+                </div>
+
+                <div class="mt-5 pt-4 border-t border-neutral-100 flex items-center gap-3 text-xs">
+                    <i data-lucide="file-text" class="w-4 h-4 text-neutral-400 shrink-0"></i>
+                    <span id="pvDoc" class="text-neutral-300 truncate">Aucune carte grise ajoutée</span>
+                </div>
+            </section>
+
+            <!-- Ce que voit un passant -->
+            <section class="bg-[#0a0a0a] text-white rounded-3xl p-6" aria-labelledby="pubTitle">
+                <h2 id="pubTitle" class="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-3 flex items-center gap-2">
+                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                    Ce que voit un passant
+                </h2>
+                <p class="text-sm text-neutral-300 font-light mb-3">Un souci avec ce véhicule ?</p>
+                <p id="pubName" class="text-base font-semibold text-neutral-500">Marque Modèle · Couleur</p>
+                <div class="mt-4 pt-4 border-t border-white/10 flex items-start gap-2.5 text-[11px] text-neutral-400 leading-relaxed">
+                    <i data-lucide="eye-off" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <span>Votre plaque, votre nom, votre téléphone et votre e-mail ne sont jamais affichés.</span>
+                </div>
+            </section>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const $ = function (id) { return document.getElementById(id); };
+            const form = $('vehicleForm');
+            const f = {
+                brand: $('Brand'), model: $('Model'), color: $('Color'), year: $('Year'),
+                plate: $('LicensePlate'), doc: $('RegistrationDocument'), consent: $('AcceptDocumentReview')
+            };
+            const zone = $('dropZone');
+            const MAX = 5 * 1024 * 1024;
+            const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+            let thumbUrl = null;
+
+            // Couleurs reconnues dans le texte (sert à la pastille, même pour "Gris Comète")
+            const COLORS = [
+                ['blanc', '#f5f5f5'], ['noir', '#111827'], ['gris', '#9ca3af'], ['argent', '#d1d5db'],
+                ['bleu', '#2563eb'], ['rouge', '#dc2626'], ['bordeaux', '#7f1d1d'], ['vert', '#16a34a'],
+                ['jaune', '#eab308'], ['orange', '#f97316'], ['marron', '#78350f'], ['beige', '#d6c3a3'],
+                ['violet', '#7c3aed'], ['rose', '#ec4899']
+            ];
+            function colorToHex(value) {
+                const v = (value || '').toLowerCase();
+                for (let i = 0; i < COLORS.length; i++) { if (v.indexOf(COLORS[i][0]) !== -1) return COLORS[i][1]; }
+                return null;
+            }
+
+            function setText(el, value, placeholder) {
+                const has = value && value.trim().length > 0;
+                el.textContent = has ? value.trim() : placeholder;
+                el.classList.toggle('text-neutral-300', !has);
+            }
+
+            function formatSize(bytes) {
+                if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' Ko';
+                return (bytes / (1024 * 1024)).toFixed(1) + ' Mo';
+            }
+
+            function render() {
+                const brand = f.brand.value.trim(), model = f.model.value.trim(), color = f.color.value.trim();
+                const year = f.year.value.trim(), plate = f.plate.value.trim();
+
+                const name = (brand + ' ' + model).trim();
+                setText($('pvName'), name, 'Marque Modèle');
+                setText($('pvSub'), (color + (year ? ' · ' + year : '')).trim(), 'Couleur');
+                setText($('pvPlate'), plate, '12345-A-6');
+
+                const pubParts = [name, color].filter(function (x) { return x; }).join(' · ');
+                const pub = $('pubName');
+                pub.textContent = pubParts || 'Marque Modèle · Couleur';
+                pub.classList.toggle('text-neutral-500', !pubParts);
+                pub.classList.toggle('text-white', !!pubParts);
+
+                $('pvSwatch').style.backgroundColor = colorToHex(color) || '';
+
+                const file = f.doc.files && f.doc.files[0];
+                setText($('pvDoc'), file ? file.name + ' (' + formatSize(file.size) + ')' : '', 'Aucune carte grise ajoutée');
+            }
+
+            // ==================== SÉLECTEUR DE COULEUR ====================
+            const trigger = $('colorTrigger'), list = $('colorList');
+            const swatch = $('colorSwatch'), labelText = $('colorLabelText');
+            const otherWrap = $('colorOtherWrap'), otherInput = $('colorOther');
+            const opts = Array.prototype.slice.call(list.querySelectorAll('[role="option"]'));
+            const otherOpt = opts[opts.length - 1];
+            let activeIndex = -1;
+            let otherMode = false;
+            let typeahead = '', typeaheadTimer = null;
+
+            function isOpen() { return !list.classList.contains('hidden'); }
+
+            function paintTrigger(value, hex) {
+                const has = !!value;
+                labelText.textContent = has ? value : (otherMode ? 'Autre couleur…' : 'Sélectionnez une couleur');
+                labelText.classList.toggle('text-neutral-400', !has);
+                labelText.classList.toggle('text-[#0a0a0a]', has);
+                swatch.classList.toggle('color-dot-other', otherMode && !hex);
+                swatch.style.backgroundColor = hex || '';
+            }
+
+            // Applique un choix sans toucher au focus (utilisé aussi à l'initialisation)
+            function applyOption(opt) {
+                opts.forEach(function (o) {
+                    const on = o === opt;
+                    o.setAttribute('aria-selected', String(on));
+                    o.querySelector('.opt-check').classList.toggle('invisible', !on);
+                });
+
+                if (opt.dataset.other === 'true') {
+                    otherMode = true;
+                    otherWrap.classList.remove('hidden');
+                    f.color.value = otherInput.value.trim();
+                    paintTrigger(f.color.value, colorToHex(f.color.value) || '');
+                } else {
+                    otherMode = false;
+                    otherWrap.classList.add('hidden');
+                    f.color.value = opt.dataset.value;
+                    paintTrigger(opt.dataset.value, opt.dataset.hex);
+                }
+                if (f.color.value.trim()) setError(f.color, '');
+                render();
+            }
+
+            function setActive(i) {
+                if (i < 0 || i >= opts.length) return;
+                opts.forEach(function (o) { o.classList.remove('is-active'); });
+                activeIndex = i;
+                opts[i].classList.add('is-active');
+                list.setAttribute('aria-activedescendant', opts[i].id);
+                opts[i].scrollIntoView({ block: 'nearest' });
+            }
+
+            function openList() {
+                list.classList.remove('hidden');
+                trigger.setAttribute('aria-expanded', 'true');
+
+                // S'ouvre vers le haut s'il n'y a pas assez de place en bas
+                const r = trigger.getBoundingClientRect();
+                const below = window.innerHeight - r.bottom;
+                const flip = below < 340 && r.top > below;
+                list.classList.toggle('top-full', !flip);
+                list.classList.toggle('mt-2', !flip);
+                list.classList.toggle('bottom-full', flip);
+                list.classList.toggle('mb-2', flip);
+
+                const selected = opts.findIndex(function (o) { return o.getAttribute('aria-selected') === 'true'; });
+                setActive(selected >= 0 ? selected : 0);
+                list.focus({ preventScroll: true });
+            }
+
+            function closeList(returnFocus) {
+                if (!isOpen()) return;
+                list.classList.add('hidden');
+                trigger.setAttribute('aria-expanded', 'false');
+                list.removeAttribute('aria-activedescendant');
+                if (returnFocus) trigger.focus();
+            }
+
+            function choose(opt) {
+                applyOption(opt);
+                closeList(opt.dataset.other !== 'true');
+                if (opt.dataset.other === 'true') setTimeout(function () { otherInput.focus(); }, 0);
+            }
+
+            trigger.addEventListener('click', function () { isOpen() ? closeList(true) : openList(); });
+            trigger.addEventListener('keydown', function (e) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (!isOpen()) openList();
+                }
+            });
+
+            // Souris : survol = élément actif, clic = choix (mousedown bloqué pour garder le focus sur la liste)
+            list.addEventListener('mousedown', function (e) { e.preventDefault(); });
+            list.addEventListener('mousemove', function (e) {
+                const o = e.target.closest('[role="option"]');
+                if (o) { const i = opts.indexOf(o); if (i !== activeIndex) setActive(i); }
+            });
+            list.addEventListener('click', function (e) {
+                const o = e.target.closest('[role="option"]');
+                if (o) choose(o);
+            });
+
+            // Clavier dans la liste
+            list.addEventListener('keydown', function (e) {
+                switch (e.key) {
+                    case 'ArrowDown': case 'ArrowRight': e.preventDefault(); setActive(Math.min(activeIndex + 1, opts.length - 1)); break;
+                    case 'ArrowUp': case 'ArrowLeft': e.preventDefault(); setActive(Math.max(activeIndex - 1, 0)); break;
+                    case 'Home': e.preventDefault(); setActive(0); break;
+                    case 'End': e.preventDefault(); setActive(opts.length - 1); break;
+                    case 'Enter': case ' ': e.preventDefault(); if (activeIndex >= 0) choose(opts[activeIndex]); break;
+                    case 'Escape': e.preventDefault(); closeList(true); break;
+                    case 'Tab': closeList(false); break;
+                    default:
+                        // Saisie rapide : taper "ro" saute à "Rouge"
+                        if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                            typeahead += e.key.toLowerCase();
+                            clearTimeout(typeaheadTimer);
+                            typeaheadTimer = setTimeout(function () { typeahead = ''; }, 600);
+                            const i = opts.findIndex(function (o) { return (o.dataset.value || 'autre').toLowerCase().indexOf(typeahead) === 0; });
+                            if (i >= 0) setActive(i);
+                        }
+                }
+            });
+
+            document.addEventListener('click', function (e) {
+                if (!$('colorPicker').contains(e.target)) closeList(false);
+            });
+
+            // "Autre couleur" : saisie libre (ex. "Gris Comète")
+            otherInput.addEventListener('input', function () {
+                f.color.value = otherInput.value.trim();
+                paintTrigger(f.color.value, colorToHex(f.color.value) || '');
+                if (f.color.value) setError(f.color, '');
+                render();
+            });
+
+            // Valeur initiale (retour d'une erreur serveur) : couleur connue, sinon "Autre"
+            (function initColor() {
+                const v = f.color.value.trim();
+                if (!v) { paintTrigger('', ''); return; }
+                const match = opts.find(function (o) { return !o.dataset.other && o.dataset.value.toLowerCase() === v.toLowerCase(); });
+                if (match) { applyOption(match); }
+                else { otherInput.value = v; applyOption(otherOpt); }
+                if (f.color.classList.contains('input-validation-error')) {
+                    (otherMode ? otherInput : trigger).classList.add('input-validation-error');
+                }
+            })();
+
+            // ==================== ERREURS DE CHAMP ====================
+            function msgSpan(input) {
+                return form.querySelector('[data-valmsg-for="' + input.name + '"]');
+            }
+            // Le champ "Color" est caché : l'erreur s'affiche sur le sélecteur (ou sur la saisie libre).
+            function errorTarget(input) {
+                if (input === f.color) return otherMode ? otherInput : trigger;
+                return input;
+            }
+            function setError(input, message) {
+                const span = msgSpan(input);
+                if (input === f.color) {
+                    trigger.classList.remove('input-validation-error');
+                    otherInput.classList.remove('input-validation-error');
+                    trigger.setAttribute('aria-invalid', 'false');
+                }
+                const target = errorTarget(input);
+                target.classList.toggle('input-validation-error', !!message);
+                target.setAttribute('aria-invalid', message ? 'true' : 'false');
+                if (span) span.textContent = message || '';
+            }
+
+            // ==================== CARTE GRISE ====================
+            function showFile(file) {
+                if (thumbUrl) { URL.revokeObjectURL(thumbUrl); thumbUrl = null; }
+                const idle = $('dropIdle'), box = $('dropFile'), img = $('dropThumb'), pdf = $('dropPdfIcon');
+                if (!file) {
+                    idle.classList.remove('hidden'); box.classList.add('hidden');
+                    return;
+                }
+                idle.classList.add('hidden'); box.classList.remove('hidden');
+                $('dropName').textContent = file.name;
+                $('dropMeta').textContent = formatSize(file.size) + ' · ' + (file.type === 'application/pdf' ? 'PDF' : 'Image');
+                if (file.type.indexOf('image/') === 0) {
+                    thumbUrl = URL.createObjectURL(file);
+                    img.src = thumbUrl; img.classList.remove('hidden'); pdf.classList.add('hidden');
+                } else {
+                    img.classList.add('hidden'); pdf.classList.remove('hidden');
+                }
+            }
+
+            function checkFile() {
+                const file = f.doc.files && f.doc.files[0];
+                const span = form.querySelector('[data-valmsg-for="RegistrationDocument"]');
+                let message = '';
+                if (file) {
+                    if (allowedTypes.indexOf(file.type) === -1) message = 'Format non supporté. Envoyez un fichier PDF, JPG, PNG ou WEBP.';
+                    else if (file.size > MAX) message = 'La taille du fichier ne doit pas dépasser 5 Mo.';
+                }
+                if (span) span.textContent = message;
+                zone.classList.toggle('is-invalid-zone', !!message);
+                return !message;
+            }
+
+            function onFileChange() {
+                showFile(f.doc.files && f.doc.files[0]);
+                checkFile();
+                render();
+            }
+
+            f.doc.addEventListener('change', onFileChange);
+
+            $('dropRemove').addEventListener('click', function (e) {
+                e.preventDefault(); e.stopPropagation();
+                f.doc.value = '';
+                onFileChange();
+            });
+
+            ['dragenter', 'dragover'].forEach(function (evt) {
+                zone.addEventListener(evt, function (e) { e.preventDefault(); zone.classList.add('border-[#0a0a0a]', 'bg-white'); });
+            });
+            ['dragleave', 'drop'].forEach(function (evt) {
+                zone.addEventListener(evt, function (e) { e.preventDefault(); zone.classList.remove('border-[#0a0a0a]', 'bg-white'); });
+            });
+            zone.addEventListener('drop', function (e) {
+                const files = e.dataTransfer && e.dataTransfer.files;
+                if (files && files.length > 0) {
+                    f.doc.files = files;
+                    onFileChange();
+                }
+            });
+
+            // ==================== SAISIE ====================
+            f.plate.addEventListener('input', function () {
+                this.value = this.value.toUpperCase().replace(/[^\p{L}\p{N}\s-]/gu, '');
+            });
+            [f.brand, f.model, f.year, f.plate].forEach(function (el) {
+                el.addEventListener('input', function () {
+                    if (el.value.trim()) setError(el, '');
+                    render();
+                });
+            });
+            f.consent.addEventListener('change', function () {
+                if (f.consent.checked) setError(f.consent, '');
+                render();
+            });
+
+            // ==================== VALIDATION À L'ENVOI (le serveur revérifie tout) ====================
+            form.addEventListener('submit', function (e) {
+                const errors = [];
+                function need(input, message) {
+                    if (!input.value.trim()) { setError(input, message); errors.push(input); } else { setError(input, ''); }
+                }
+                need(f.brand, 'La marque est obligatoire.');
+                need(f.model, 'Le modèle est obligatoire.');
+                need(f.color, 'La couleur est obligatoire.');
+
+                if (f.year.value.trim()) {
+                    const y = parseInt(f.year.value, 10), max = new Date().getFullYear() + 1;
+                    if (isNaN(y) || y < 1950 || y > max) { setError(f.year, 'Année invalide.'); errors.push(f.year); } else { setError(f.year, ''); }
+                } else { setError(f.year, ''); }
+
+                const plate = f.plate.value.trim();
+                if (!plate) { setError(f.plate, "La plaque d'immatriculation est obligatoire."); errors.push(f.plate); }
+                else if (plate.length < 2 || plate.length > 20) { setError(f.plate, 'La plaque doit contenir entre 2 et 20 caractères.'); errors.push(f.plate); }
+                else { setError(f.plate, ''); }
+
+                const span = form.querySelector('[data-valmsg-for="RegistrationDocument"]');
+                if (!f.doc.files || !f.doc.files[0]) {
+                    if (span) span.textContent = 'La carte grise est obligatoire.';
+                    zone.classList.add('is-invalid-zone');
+                    errors.push(f.doc);
+                } else if (!checkFile()) {
+                    errors.push(f.doc);
+                }
+
+                if (!f.consent.checked) {
+                    setError(f.consent, "Vous devez accepter l'examen de votre document."); errors.push(f.consent);
+                } else { setError(f.consent, ''); }
+
+                if (errors.length) {
+                    e.preventDefault();
+                    if (window.NbehniToast && window.NbehniToast.error) {
+                        window.NbehniToast.error('Veuillez vérifier les champs indiqués en rouge.', 'Formulaire incomplet');
+                    }
+                    const first = errors[0];
+                    const focusEl = first === f.color ? errorTarget(first) : first;
+                    (first === f.doc ? zone : focusEl).scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    focusEl.focus({ preventScroll: true });
+                    return;
+                }
+
+                const btn = $('submitBtn');
+                btn.disabled = true;
+                $('submitBtnText').textContent = 'Envoi en cours...';
+            });
+
+            render();
+        })();
+    </script>
+}

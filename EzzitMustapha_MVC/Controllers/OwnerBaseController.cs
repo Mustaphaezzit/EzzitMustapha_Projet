@@ -1,0 +1,47 @@
+﻿using System.Security.Claims;
+using EzzitMustapha_MVC.Data;
+using EzzitMustapha_MVC.Entities;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace EzzitMustapha_MVC.Controllers
+{
+    // Base de tous les contrôleurs de l'espace propriétaire (Dashboard, Vehicles, ...).
+    [Authorize]
+    public abstract class OwnerBaseController : Controller
+    {
+        protected readonly MyDbContext _myDb;
+
+        protected OwnerBaseController(MyDbContext myDb)
+        {
+            _myDb = myDb;
+        }
+
+        protected int? CurrentUserId =>
+            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+        protected User? GetCurrentUser()
+        {
+            if (CurrentUserId is not int userId)
+            {
+                HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).GetAwaiter().GetResult();
+                return null;
+            }
+
+            var user = _myDb.Users.FirstOrDefault(u => u.Id == userId && !u.IsDeleted);
+
+            if (user is null || user.IsBlocked)
+            {
+                HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).GetAwaiter().GetResult();
+                TempData["Error"] = user is null
+                    ? "Votre session a expiré. Veuillez vous reconnecter."
+                    : "Votre compte est bloqué.";
+                return null;
+            }
+
+            return user;
+        }
+    }
+}

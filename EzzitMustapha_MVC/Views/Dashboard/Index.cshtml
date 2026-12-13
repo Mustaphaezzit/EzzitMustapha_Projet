@@ -1,0 +1,191 @@
+﻿@model EzzitMustapha_MVC.Models.DashboardViewModel
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = "Tableau de bord";
+    ViewData["ActiveNav"] = "dashboard";
+
+    bool hasVehicle = Model.VehicleCount > 0;
+    bool isPending = Model.PendingCount > 0 && Model.VerifiedCount == 0;
+    bool isVerified = Model.VerifiedCount > 0;
+    bool isRejected = Model.RejectedCount > 0 && Model.PendingCount == 0 && Model.VerifiedCount == 0;
+}
+
+<!-- ==================== EN-TÊTE ==================== -->
+<div class="mb-8">
+    <h1 class="text-2xl sm:text-3xl font-semibold text-[#0a0a0a] mb-1.5">Bonjour @Model.FirstName</h1>
+    <p class="text-neutral-500 text-sm sm:text-base font-light">
+        Bienvenue dans votre espace Nbehni. Voici l'état d'avancement de la protection de votre véhicule.
+    </p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- ==================== PARCOURS DE DÉMARRAGE (3 ÉTAPES) ==================== -->
+    <section class="lg:col-span-8 bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8" aria-labelledby="onboardingTitle">
+        <div class="flex items-center justify-between gap-4 mb-7">
+            <h2 id="onboardingTitle" class="text-lg font-semibold text-[#0a0a0a]">Pour bien démarrer</h2>
+            <span class="text-xs font-medium px-2.5 py-1 rounded-full @(isVerified ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-neutral-100 text-neutral-600")">
+                @Model.CompletedStepsCount sur 3 terminées
+            </span>
+        </div>
+
+        <ol class="relative ps-10 list-none m-0">
+
+            <!-- Étape 1 : Compte créé -->
+            <li class="relative pb-9">
+                <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full bg-[#0a0a0a] text-white inline-flex items-center justify-center" aria-hidden="true">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                </span>
+                <span class="absolute -start-7 top-8 -bottom-0.5 w-px bg-[#0a0a0a]" aria-hidden="true"></span>
+                <h3 class="text-base font-semibold text-[#0a0a0a]">Compte créé</h3>
+                <p class="text-sm text-neutral-500 font-light mt-0.5">
+                    Votre adresse e-mail est confirmée@(string.IsNullOrEmpty(Model.Email) ? "." : " : " + Model.Email)
+                </p>
+            </li>
+
+            <!-- Étape 2 : Ajout véhicule -->
+            <li class="relative pb-9">
+                @if (hasVehicle)
+                {
+                    <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full bg-[#0a0a0a] text-white inline-flex items-center justify-center" aria-hidden="true">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    </span>
+                    <span class="absolute -start-7 top-8 -bottom-0.5 w-px bg-[#0a0a0a]" aria-hidden="true"></span>
+                    <h3 class="text-base font-semibold text-[#0a0a0a]">Véhicule enregistré (@Model.VehicleCount)</h3>
+                    <p class="text-sm text-neutral-500 font-light mt-0.5">
+                        Les informations de votre véhicule et sa carte grise sont bien enregistrées.
+                        <a asp-controller="Vehicles" asp-action="Index" class="text-[#0a0a0a] font-medium underline underline-offset-4 ms-1">Voir mes véhicules</a>
+                    </p>
+                }
+                else
+                {
+                    <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full border-2 border-[#0a0a0a] bg-white inline-flex items-center justify-center" aria-hidden="true">
+                        <span class="w-2 h-2 rounded-full bg-[#0a0a0a]"></span>
+                    </span>
+                    <span class="absolute -start-7 top-8 -bottom-0.5 w-px bg-neutral-200" aria-hidden="true"></span>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mb-1">À faire maintenant</div>
+                    <h3 class="text-base font-semibold text-[#0a0a0a]">Ajoutez votre véhicule</h3>
+                    <p class="text-sm text-neutral-500 font-light mt-0.5 mb-4 max-w-md">
+                        Marque, modèle, couleur, plaque d'immatriculation et carte grise. Vos données personnelles restent visibles par vous seul.
+                    </p>
+                    <a asp-controller="Vehicles" asp-action="Create"
+                       class="px-5 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Ajouter mon véhicule</span>
+                    </a>
+                }
+            </li>
+
+            <!-- Étape 3 : Vérification carte grise & QR Code actif -->
+            <li class="relative @(hasVehicle ? "" : "opacity-50")">
+                @if (isVerified)
+                {
+                    <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full bg-[#0a0a0a] text-white inline-flex items-center justify-center" aria-hidden="true">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    </span>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 mb-1">Vignette active</div>
+                    <h3 class="text-base font-semibold text-[#0a0a0a]">Carte grise vérifiée &amp; QR Code prêt</h3>
+                    <p class="text-sm text-neutral-500 font-light mt-0.5 mb-4 max-w-md">
+                        Votre véhicule est validé. Téléchargez et imprimez votre vignette QR Code pour la coller dans le coin inférieur de votre pare-brise.
+                    </p>
+                    @if (Model.VerifiedVehicleId.HasValue)
+                    {
+                        <a asp-controller="Vehicles" asp-action="Details" asp-route-id="@Model.VerifiedVehicleId.Value"
+                           class="px-5 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
+                            <i data-lucide="qr-code" class="w-4 h-4"></i>
+                            <span>Accéder à mon QR Code</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Vehicles" asp-action="Index"
+                           class="px-5 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition">
+                            <i data-lucide="qr-code" class="w-4 h-4"></i>
+                            <span>Accéder à mes QR Codes</span>
+                        </a>
+                    }
+                }
+                else if (isPending)
+                {
+                    <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full border-2 border-[#0a0a0a] bg-white inline-flex items-center justify-center" aria-hidden="true">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    </span>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-600 mb-1">En cours de vérification</div>
+                    <h3 class="text-base font-semibold text-[#0a0a0a]">Vérification de votre carte grise</h3>
+                    <p class="text-sm text-neutral-500 font-light mt-0.5 max-w-md">
+                        Notre équipe examine votre document. Dès validation, votre QR Code sera disponible ici et vous recevrez un e-mail.
+                    </p>
+                }
+                else if (isRejected)
+                {
+                    <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full border-2 border-[#d92d20] bg-white inline-flex items-center justify-center" aria-hidden="true">
+                        <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-[#d92d20]"></i>
+                    </span>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-[#d92d20] mb-1">Action requise</div>
+                    <h3 class="text-base font-semibold text-[#0a0a0a]">Document refusé</h3>
+                    <p class="text-sm text-neutral-500 font-light mt-0.5 mb-3 max-w-md">
+                        Consultez le motif de refus sur la fiche de votre véhicule pour soumettre un nouveau document.
+                    </p>
+                    <a asp-controller="Vehicles" asp-action="Index" class="text-sm font-medium text-[#0a0a0a] underline underline-offset-4">
+                        Voir le détail &rarr;
+                    </a>
+                }
+                else
+                {
+                    <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full border-2 border-neutral-300 bg-white inline-flex items-center justify-center" aria-hidden="true">
+                        <i data-lucide="lock" class="w-3 h-3 text-neutral-400"></i>
+                    </span>
+                    <h3 class="text-base font-semibold text-[#0a0a0a]">Validation &amp; activation du QR Code</h3>
+                    <p class="text-sm text-neutral-500 font-light mt-0.5 max-w-md">
+                        Une fois votre carte grise vérifiée par notre équipe, votre vignette QR Code sera activée et prête à imprimer.
+                    </p>
+                }
+            </li>
+        </ol>
+    </section>
+
+    <!-- ==================== COLONNE DROITE ==================== -->
+    <aside class="lg:col-span-4 flex flex-col gap-6">
+        <!-- Alertes reçues -->
+        <a asp-controller="Alerts" asp-action="Index"
+           class="group bg-white border @(Model.NewAlertCount > 0 ? "border-[#0a0a0a]" : "border-neutral-200") rounded-3xl p-6 sm:p-7 flex items-center gap-4 hover:shadow-sm transition"
+           aria-label="Voir mes alertes">
+            <span class="w-12 h-12 rounded-2xl @(Model.NewAlertCount > 0 ? "bg-[#0a0a0a] text-white" : "bg-neutral-100 text-neutral-700") inline-flex items-center justify-center shrink-0">
+                <i data-lucide="@(Model.NewAlertCount > 0 ? "bell-ring" : "bell")" class="w-5 h-5"></i>
+            </span>
+            <span class="min-w-0 flex-1">
+                <span class="block text-base font-semibold text-[#0a0a0a]">
+                    @(Model.UnprocessedAlertCount == 0 ? "Aucune alerte à traiter" : $"{Model.UnprocessedAlertCount} alerte(s) à traiter")
+                </span>
+                <span class="block text-sm text-neutral-500 font-light">
+                    @(Model.NewAlertCount > 0 ? $"Dont {Model.NewAlertCount} nouvelle(s), jamais ouverte(s)" : "Consultez l'historique de vos alertes")
+                </span>
+            </span>
+            <i data-lucide="chevron-right" class="w-5 h-5 text-neutral-300 group-hover:text-[#0a0a0a] transition shrink-0"></i>
+        </a>
+
+        <section class="bg-[#0a0a0a] text-white rounded-3xl p-6 sm:p-7" aria-labelledby="privacyTitle">
+            <span class="w-10 h-10 rounded-xl bg-white/10 inline-flex items-center justify-center mb-4">
+                <i data-lucide="eye-off" class="w-5 h-5"></i>
+            </span>
+            <h2 id="privacyTitle" class="text-base font-semibold mb-2">Anonymat garanti</h2>
+            <p class="text-sm text-neutral-300 font-light leading-relaxed">
+                Une personne qui scanne votre QR Code voit seulement la marque, le modèle et la couleur de votre véhicule. Jamais votre nom, votre numéro, votre e-mail ni votre plaque.
+            </p>
+        </section>
+
+        <section class="bg-white border border-neutral-200 rounded-3xl p-6 sm:p-7" aria-labelledby="soonTitle">
+            <h2 id="soonTitle" class="text-base font-semibold text-[#0a0a0a] mb-3">Bientôt dans votre espace</h2>
+            <ul class="space-y-3 text-sm text-neutral-600 font-light list-none m-0 p-0">
+                <li class="flex items-start gap-3">
+                    <i data-lucide="messages-square" class="w-4 h-4 mt-0.5 shrink-0 text-neutral-400"></i>
+                    <span>Réponse anonyme au passant</span>
+                </li>
+                <li class="flex items-start gap-3">
+                    <i data-lucide="moon" class="w-4 h-4 mt-0.5 shrink-0 text-neutral-400"></i>
+                    <span>Préférences de notification (e-mail, horaires)</span>
+                </li>
+            </ul>
+        </section>
+    </aside>
+</div>

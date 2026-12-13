@@ -1,6 +1,9 @@
-﻿@{
+﻿@using System.Security.Claims
+@{
     var isAuth = User.Identity?.IsAuthenticated == true;
-    var displayName = isAuth ? User.Identity?.Name : null;
+    var role = isAuth ? User.FindFirstValue(ClaimTypes.Role) : null;
+    // Admin et Moderator arrivent sur /admin (AdminDashboardController)
+    var dashboardController = role is "Admin" or "Moderator" ? "AdminDashboard" : "Dashboard";
 }
 <!DOCTYPE html>
 <html lang="fr">
@@ -45,7 +48,6 @@
 
             <a asp-controller="Home" asp-action="Index" class="flex items-center gap-2.5 text-xl lg:text-2xl font-bold tracking-wider">
                 <img src="~/images/logo/logo.svg" alt="Logo Nbehni" class="h-8 lg:h-9 w-auto object-contain" asp-append-version="true" />
-                <span>NBEHNI.</span>
             </a>
 
             <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-neutral-600" aria-label="Navigation principale">
@@ -59,12 +61,13 @@
             <div class="hidden md:flex items-center gap-3">
                 @if (isAuth)
                 {
-                    <a asp-controller="Dashboard" asp-action="Index"
+                    <a asp-controller="@dashboardController" asp-action="Index"
                        class="px-4 py-2.5 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
                         <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
                         <span>Retour au dashboard</span>
                     </a>
                     <form asp-controller="Auth" asp-action="Logout" method="post" class="inline">
+                        @Html.AntiForgeryToken()
                         <button type="submit" title="Se déconnecter" aria-label="Se déconnecter"
                                 class="p-2.5 rounded-xl text-neutral-600 hover:text-[#0a0a0a] hover:bg-neutral-100 transition">
                             <i data-lucide="log-out" class="w-4 h-4"></i>
@@ -105,12 +108,13 @@
             <div class="pt-3 border-t border-neutral-200 flex flex-col gap-2.5">
                 @if (isAuth)
                 {
-                    <a asp-controller="Dashboard" asp-action="Index"
+                    <a asp-controller="@dashboardController" asp-action="Index"
                        class="w-full py-3 text-sm font-medium text-white bg-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2">
                         <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
                         <span>Retour au dashboard</span>
                     </a>
                     <form asp-controller="Auth" asp-action="Logout" method="post">
+                        @Html.AntiForgeryToken()
                         <button type="submit"
                                 class="w-full py-3 text-sm font-medium text-neutral-700 border-[1.5px] border-neutral-300 rounded-xl inline-flex items-center justify-center gap-2 hover:border-[#0a0a0a] transition">
                             <i data-lucide="log-out" class="w-4 h-4"></i>
@@ -156,7 +160,7 @@
                     <li><a asp-controller="Home" asp-action="Index" asp-fragment="demonstration" class="hover:text-[#0a0a0a] transition">Simulateur de scan</a></li>
                     @if (isAuth)
                     {
-                        <li><a asp-controller="Dashboard" asp-action="Index" class="hover:text-[#0a0a0a] transition">Mon dashboard</a></li>
+                        <li><a asp-controller="@dashboardController" asp-action="Index" class="hover:text-[#0a0a0a] transition">Mon dashboard</a></li>
                     }
                     else
                     {
@@ -192,6 +196,8 @@
     <!-- Lucide (CDN) puis scripts du site -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="~/js/layout.js" defer asp-append-version="true"></script>
+
+    <partial name="_ToastContainer" />
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

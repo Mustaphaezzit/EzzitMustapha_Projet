@@ -1,0 +1,377 @@
+﻿@model EzzitMustapha_MVC.Models.VehicleIndexViewModel
+@using System.Security.Claims
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = "Mes véhicules";
+    ViewData["ActiveNav"] = "vehicles";
+
+    var baseUrl = $"{Context.Request.Scheme}://{Context.Request.Host}";
+    var storageKey = "nbehni.vehicles." + (User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+
+    string SwatchColor(string? color)
+    {
+        var c = (color ?? "").ToLowerInvariant();
+        if (c.Contains("blanc")) return "#f5f5f5";
+        if (c.Contains("noir")) return "#111827";
+        if (c.Contains("gris")) return "#9ca3af";
+        if (c.Contains("argent")) return "#d1d5db";
+        if (c.Contains("bleu")) return "#2563eb";
+        if (c.Contains("bordeaux")) return "#7f1d1d";
+        if (c.Contains("rouge")) return "#dc2626";
+        if (c.Contains("vert")) return "#16a34a";
+        if (c.Contains("jaune")) return "#eab308";
+        if (c.Contains("orange")) return "#f97316";
+        if (c.Contains("marron")) return "#78350f";
+        if (c.Contains("beige")) return "#d6c3a3";
+        if (c.Contains("violet")) return "#7c3aed";
+        if (c.Contains("rose")) return "#ec4899";
+        return "#e5e5e5";
+    }
+}
+
+<style>
+    .sortable-ghost { opacity: .35; }
+    .sortable-chosen article { box-shadow: 0 14px 30px rgba(0,0,0,.12); }
+    .vehicle-card.is-pinned article { border-color: #0a0a0a; }
+    .vehicle-card .pin-btn svg { transition: fill .15s ease; }
+    .vehicle-card.is-pinned .pin-btn { color: #0a0a0a; background-color: #f5f5f5; }
+    .vehicle-card.is-pinned .pin-btn svg { fill: currentColor; }
+    .vehicle-card .pinned-tag { display: none; }
+    .vehicle-card.is-pinned .pinned-tag { display: inline-flex; }
+    .drag-handle { cursor: grab; touch-action: none; }
+    .drag-handle:active { cursor: grabbing; }
+</style>
+
+<div class="w-full">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-semibold text-[#0a0a0a] mb-1">Mes véhicules</h1>
+            <p class="text-neutral-500 text-sm font-light">
+                @Model.Vehicles.Count véhicule@(Model.Vehicles.Count > 1 ? "s" : "") sur @Model.MaxVehicles maximum.
+            </p>
+        </div>
+
+        @if (Model.CanAdd)
+        {
+            <a asp-controller="Vehicles" asp-action="Create"
+               class="px-5 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98] shrink-0">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Ajouter un véhicule</span>
+            </a>
+        }
+        else
+        {
+            <span class="text-xs text-neutral-500 bg-neutral-100 border border-neutral-200 rounded-xl px-3.5 py-2.5">Limite de @Model.MaxVehicles véhicules atteinte</span>
+        }
+    </div>
+
+    @if (!Model.Vehicles.Any())
+    {
+        <div class="w-full bg-white border border-dashed border-neutral-300 rounded-3xl p-10 sm:p-14 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-neutral-100 text-[#0a0a0a] inline-flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="car" class="w-6 h-6"></i>
+            </div>
+            <h2 class="text-lg font-semibold text-[#0a0a0a] mb-1.5">Aucun véhicule enregistré</h2>
+            <p class="text-sm text-neutral-500 font-light mb-6 max-w-md mx-auto">
+                Ajoutez votre premier véhicule et téléversez votre carte grise pour obtenir votre vignette QR Code.
+            </p>
+            <a asp-controller="Vehicles" asp-action="Create"
+               class="px-5 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Ajouter mon véhicule</span>
+            </a>
+        </div>
+    }
+    else
+    {
+        if (Model.Vehicles.Count > 1)
+        {
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5 text-xs text-neutral-500">
+                <p class="inline-flex items-center gap-2">
+                    <i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i>
+                    Épinglez vos véhicules principaux et réorganisez les cartes en les glissant (ou avec les flèches du clavier).
+                </p>
+                <button type="button" id="resetOrderBtn" class="hidden font-medium text-neutral-600 hover:text-[#0a0a0a] underline underline-offset-4">
+                    Rétablir l'ordre d'origine
+                </button>
+            </div>
+        }
+
+        <ul id="vehicleGrid" data-storage-key="@storageKey" role="list"
+            class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 list-none m-0 p-0">
+            @foreach (var v in Model.Vehicles)
+            {
+                bool hasQr = v.Status == VerificationStatus.Verified && !string.IsNullOrEmpty(v.QrToken);
+                var vehicleName = $"{v.Brand} {v.Model}".Trim();
+
+                <li class="vehicle-card" data-id="@v.Id" data-name="@vehicleName">
+                    <article class="h-full bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5 hover:border-neutral-400 hover:shadow-md transition">
+                        <div>
+                            <!-- Barre du haut : déplacer · statut · épingler -->
+                            <div class="flex items-center justify-between gap-2 mb-4">
+                                <div class="flex items-center gap-1.5">
+                                    @if (Model.Vehicles.Count > 1)
+                                    {
+                                        <button type="button" class="drag-handle p-1.5 -ms-1.5 rounded-lg text-neutral-400 hover:text-[#0a0a0a] hover:bg-neutral-100 transition"
+                                                aria-label="Déplacer @vehicleName : glisser, ou utiliser les flèches haut et bas"
+                                                title="Glisser pour réorganiser">
+                                            <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+                                        </button>
+                                    }
+
+                                    @switch (v.Status)
+                                    {
+                                        case VerificationStatus.Verified:
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Validé
+                                            </span>
+                                            break;
+                                        case VerificationStatus.Pending:
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>En vérification
+                                            </span>
+                                            break;
+                                        case VerificationStatus.Rejected:
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#fef3f2] text-[#d92d20] border border-[#fecdca]">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-[#d92d20]"></span>Refusé
+                                            </span>
+                                            break;
+                                        default:
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-neutral-100 text-neutral-600 border border-neutral-200">
+                                                Document manquant
+                                            </span>
+                                            break;
+                                    }
+                                </div>
+
+                                <div class="flex items-center gap-1.5">
+                                    <span class="pinned-tag items-center text-[10px] font-semibold uppercase tracking-wide text-neutral-500">Épinglé</span>
+                                    @if (Model.Vehicles.Count > 1)
+                                    {
+                                        <button type="button" class="pin-btn p-2 rounded-xl text-neutral-400 hover:text-[#0a0a0a] hover:bg-neutral-100 transition"
+                                                aria-pressed="false" aria-label="Épingler @vehicleName" title="Épingler en haut de la liste">
+                                            <i data-lucide="pin" class="w-4 h-4"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+
+                            <!-- Identité du véhicule -->
+                            <div class="flex items-start gap-4">
+                                <span class="w-11 h-11 rounded-2xl border border-neutral-200 inline-flex items-center justify-center shrink-0"
+                                      style="background-color:@(SwatchColor(v.Color))" aria-hidden="true">
+                                    <i data-lucide="car" class="w-5 h-5 text-white mix-blend-difference"></i>
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <h2 class="text-lg font-semibold text-[#0a0a0a] truncate">
+                                        <a asp-controller="Vehicles" asp-action="Details" asp-route-id="@v.Id" class="hover:underline underline-offset-4 focus:outline-none focus-visible:underline">
+                                            @v.Brand @v.Model
+                                        </a>
+                                    </h2>
+                                    <p class="text-sm text-neutral-500 font-light mt-0.5">
+                                        @(v.Color + (v.Year.HasValue ? " · " + v.Year : ""))
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 flex items-end justify-between gap-4">
+                                <div dir="ltr" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-mono font-semibold tracking-wider text-[#0a0a0a]">
+                                    <i data-lucide="shield" class="w-3.5 h-3.5 text-neutral-400"></i>
+                                    <span>@v.LicensePlate</span>
+                                </div>
+
+                                @if (hasQr)
+                                {
+                                    <a asp-controller="Vehicles" asp-action="Details" asp-route-id="@v.Id" asp-fragment="qrSection"
+                                       title="Voir et télécharger le QR Code"
+                                       class="group shrink-0 p-2 rounded-2xl bg-neutral-50 border border-neutral-200 hover:border-[#0a0a0a] transition">
+                                        <div class="qr-mini bg-white p-1.5 rounded-xl" data-qr-url="@($"{baseUrl}/s/{v.QrToken}")"></div>
+                                        <span class="block text-[10px] font-semibold text-center text-neutral-500 group-hover:text-[#0a0a0a] mt-1">QR Code</span>
+                                    </a>
+                                }
+                            </div>
+
+                            @if (v.Status == VerificationStatus.Pending)
+                            {
+                                <p class="mt-4 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
+                                    Carte grise en cours d'examen. Vous serez prévenu par e-mail.
+                                </p>
+                            }
+                            else if (v.Status == VerificationStatus.Rejected && !string.IsNullOrWhiteSpace(v.RejectionReason))
+                            {
+                                <p class="mt-4 text-xs text-[#d92d20] bg-[#fef3f2] border border-[#fecdca] rounded-xl px-3 py-2 leading-relaxed">
+                                    Motif : @v.RejectionReason
+                                </p>
+                            }
+                        </div>
+
+                        <div class="pt-4 border-t border-neutral-100 flex items-center justify-between gap-2">
+                            <span class="text-xs text-neutral-400">Ajouté le @v.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                            <a asp-controller="Vehicles" asp-action="Details" asp-route-id="@v.Id"
+                               class="text-xs font-semibold text-[#0a0a0a] inline-flex items-center gap-1 hover:underline underline-offset-4">
+                                <span>Gérer</span>
+                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                            </a>
+                        </div>
+                    </article>
+                </li>
+            }
+        </ul>
+
+        <!-- Annonces pour lecteurs d'écran -->
+        <div id="liveRegion" class="sr-only" aria-live="polite"></div>
+    }
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+    <script>
+        (function () {
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            // ---------- Mini QR Codes ----------
+            if (window.QRCode) {
+                document.querySelectorAll('.qr-mini').forEach(function (el) {
+                    const url = el.getAttribute('data-qr-url');
+                    if (!url) return;
+                    new QRCode(el, { text: url, width: 64, height: 64, colorDark: '#0a0a0a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+                });
+            }
+
+            const grid = document.getElementById('vehicleGrid');
+            if (!grid || grid.querySelectorAll('.vehicle-card').length < 2) return;
+
+            const KEY = grid.dataset.storageKey;
+            const live = document.getElementById('liveRegion');
+            const resetBtn = document.getElementById('resetOrderBtn');
+
+            let state = { order: [], pinned: [] };
+            try {
+                const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+                if (raw && Array.isArray(raw.order) && Array.isArray(raw.pinned)) state = raw;
+            } catch (e) { }
+
+            function save() {
+                try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { }
+                updateResetButton();
+            }
+
+            function cards() { return Array.prototype.slice.call(grid.querySelectorAll('.vehicle-card')); }
+            function isPinned(card) { return state.pinned.indexOf(card.dataset.id) !== -1; }
+
+            function say(message) {
+                live.textContent = '';
+                setTimeout(function () { live.textContent = message; }, 30);
+                window.NbehniToast?.show({ type: 'info', title: 'Garage', message: message, duration: 2400 });
+            }
+
+            function updateResetButton() {
+                if (!resetBtn) return;
+                resetBtn.classList.toggle('hidden', state.order.length === 0 && state.pinned.length === 0);
+            }
+
+            function normalize() {
+                const all = cards();
+                all.filter(isPinned).concat(all.filter(function (c) { return !isPinned(c); }))
+                    .forEach(function (c) { grid.appendChild(c); });
+
+                cards().forEach(function (c) {
+                    const pinned = isPinned(c);
+                    c.classList.toggle('is-pinned', pinned);
+                    const btn = c.querySelector('.pin-btn');
+                    if (btn) {
+                        btn.setAttribute('aria-pressed', String(pinned));
+                        btn.setAttribute('aria-label', (pinned ? 'Désépingler ' : 'Épingler ') + c.dataset.name);
+                        btn.title = pinned ? 'Retirer des épinglés' : 'Épingler en haut de la liste';
+                    }
+                });
+                state.order = cards().map(function (c) { return c.dataset.id; });
+            }
+
+            function withFlip(change) {
+                if (reduceMotion) { change(); return; }
+                const first = new Map(cards().map(function (c) { return [c, c.getBoundingClientRect()]; }));
+                change();
+                cards().forEach(function (c) {
+                    const a = first.get(c), b = c.getBoundingClientRect();
+                    const dx = a.left - b.left, dy = a.top - b.top;
+                    if (!dx && !dy) return;
+                    c.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+                });
+            }
+
+            (function applySaved() {
+                const all = cards();
+                const byId = new Map(all.map(function (c) { return [c.dataset.id, c]; }));
+                const known = state.order.filter(function (id) { return byId.has(id); });
+                const fresh = all.map(function (c) { return c.dataset.id; }).filter(function (id) { return known.indexOf(id) === -1; });
+                fresh.concat(known).forEach(function (id) { grid.appendChild(byId.get(id)); });
+                state.pinned = state.pinned.filter(function (id) { return byId.has(id); });
+                normalize();
+                updateResetButton();
+            })();
+
+            grid.addEventListener('click', function (e) {
+                const btn = e.target.closest('.pin-btn');
+                if (!btn) return;
+                const card = btn.closest('.vehicle-card');
+                const id = card.dataset.id;
+                const wasPinned = isPinned(card);
+
+                withFlip(function () {
+                    state.pinned = wasPinned ? state.pinned.filter(function (x) { return x !== id; }) : state.pinned.concat(id);
+                    normalize();
+                });
+                save();
+                say(wasPinned ? card.dataset.name + ' n\'est plus épinglé.' : card.dataset.name + ' épinglé en haut de la liste.');
+            });
+
+            if (window.Sortable) {
+                Sortable.create(grid, {
+                    handle: '.drag-handle',
+                    draggable: '.vehicle-card',
+                    animation: reduceMotion ? 0 : 160,
+                    ghostClass: 'sortable-ghost',
+                    chosenClass: 'sortable-chosen',
+                    onEnd: function () {
+                        normalize();
+                        save();
+                        say('Ordre des véhicules mis à jour.');
+                    }
+                });
+            }
+
+            grid.addEventListener('keydown', function (e) {
+                const handle = e.target.closest('.drag-handle');
+                if (!handle) return;
+                const dir = (e.key === 'ArrowUp' || e.key === 'ArrowLeft') ? -1 : (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : 0;
+                if (!dir) return;
+                e.preventDefault();
+
+                const card = handle.closest('.vehicle-card');
+                const list = cards();
+                const i = list.indexOf(card);
+                const j = i + dir;
+                if (j < 0 || j >= list.length) return;
+
+                withFlip(function () {
+                    if (dir < 0) grid.insertBefore(card, list[j]);
+                    else grid.insertBefore(card, list[j].nextSibling);
+                    normalize();
+                });
+                save();
+                handle.focus();
+                say(card.dataset.name + ' : position ' + (cards().indexOf(card) + 1) + ' sur ' + list.length + '.');
+            });
+
+            if (resetBtn) {
+                resetBtn.addEventListener('click', function () {
+                    try { localStorage.removeItem(KEY); } catch (e) { }
+                    window.location.reload();
+                });
+            }
+        })();
+    </script>
+}
