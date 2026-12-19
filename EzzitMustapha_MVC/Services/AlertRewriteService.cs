@@ -190,7 +190,7 @@ namespace EzzitMustapha_MVC.Services
             }
 
             return new AlertRewriteResult
-            {
+            { 
                 Message = cleaned,
                 Toxic = toxicElement.GetBoolean(),
                 Confidence = confidence

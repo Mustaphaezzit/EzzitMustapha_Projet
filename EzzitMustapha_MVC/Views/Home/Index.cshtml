@@ -1,6 +1,11 @@
-﻿@{
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@{
     ViewData["Title"] = "Protégez votre véhicule en 1 scan";
     var isAuth = User.Identity?.IsAuthenticated == true;
+
+    // Vidéo promo : déposer le fichier dans wwwroot/videos/ (affiche « bientôt disponible » tant qu'il n'y est pas)
+    var promoVideoExists = System.IO.File.Exists(System.IO.Path.Combine(Env.WebRootPath, "videos", "nbehni-promo.mp4"));
+    var promoPosterExists = System.IO.File.Exists(System.IO.Path.Combine(Env.WebRootPath, "videos", "nbehni-promo.jpg"));
 }
 
 @section Styles {
@@ -9,27 +14,22 @@
 
 <!-- ==================== 1. HERO ==================== -->
 <section id="hero" class="hero-section relative overflow-hidden border-b border-neutral-200/80">
-    <div class="w-full max-w-6xl mx-auto px-6 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+    <div class="w-full max-w-6xl mx-auto px-5 sm:px-6 py-14 sm:py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
 
-        <div class="hero-copy lg:col-span-7">
-            <div class="hero-stagger inline-flex items-center gap-2 px-3.5 py-1.5 mb-6 text-xs font-medium bg-neutral-100 border border-neutral-200 rounded-full text-neutral-700">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Alerte véhicule anonyme &amp; instantanée</span>
-            </div>
-
-            <h1 class="hero-stagger text-4xl sm:text-5xl lg:text-[3.4rem] font-semibold tracking-tight leading-[1.12] mb-5">
+        <div class="hero-copy lg:col-span-7 text-center lg:text-start">
+            <h1 class="hero-stagger text-[2rem] leading-[1.15] sm:text-5xl lg:text-[3rem] xl:text-[3.4rem] font-semibold tracking-tight sm:leading-[1.12] mb-5 max-w-2xl mx-auto lg:mx-0">
                 Un oubli sur votre véhicule ? <span class="text-neutral-400">Soyez prévenu en 1 scan.</span>
             </h1>
 
-            <p class="hero-stagger text-base sm:text-lg text-neutral-600 font-light max-w-xl leading-relaxed mb-8">
+            <p class="hero-stagger text-base sm:text-lg text-neutral-600 font-light max-w-xl mx-auto lg:mx-0 leading-relaxed mb-8">
                 Collez votre QR Code personnel sur votre pare-brise. Si vos phares restent allumés, qu'une vitre est ouverte ou que la fourrière approche, un passant vous alerte <strong class="font-medium text-[#0a0a0a]">sans jamais voir votre numéro</strong>.
             </p>
 
-            <div class="hero-stagger flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
+            <div class="hero-stagger flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center lg:justify-start gap-3">
                 @if (isAuth)
                 {
                     <a asp-controller="Dashboard" asp-action="Index"
-                       class="px-6 py-4 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2.5 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
+                       class="px-6 py-4 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2.5 whitespace-nowrap hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
                         <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
                         <span>Retour au dashboard</span>
                     </a>
@@ -37,92 +37,128 @@
                 else
                 {
                     <a asp-controller="Auth" asp-action="Register"
-                       class="px-6 py-4 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2.5 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
+                       class="px-6 py-4 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2.5 whitespace-nowrap hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
                         <i data-lucide="qr-code" class="w-4 h-4"></i>
                         <span>Créer mon QR Code gratuit</span>
                     </a>
                 }
 
-                <a href="#demonstration"
-                   class="px-6 py-4 text-sm font-medium text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl inline-flex items-center justify-center gap-2 hover:bg-white hover:border-[#0a0a0a] transition">
+                <a href="#video"
+                   class="px-6 py-4 text-sm font-medium text-[#0a0a0a] bg-neutral-100 border-[1.5px] border-transparent rounded-xl inline-flex items-center justify-center gap-2 whitespace-nowrap hover:bg-white hover:border-[#0a0a0a] transition">
                     <i data-lucide="play-circle" class="w-4 h-4"></i>
-                    <span>Tester le simulateur</span>
+                    <span>Voir la vidéo</span>
                 </a>
             </div>
 
-            <div class="hero-stagger mt-10 pt-8 border-t border-neutral-200 grid grid-cols-3 gap-4 max-w-lg">
+            <div class="hero-stagger mt-10 pt-8 border-t border-neutral-200 grid grid-cols-3 gap-3 sm:gap-4 max-w-lg mx-auto lg:mx-0">
                 <div>
-                    <div class="text-xl sm:text-2xl font-semibold">0 numéro</div>
-                    <div class="text-xs text-neutral-500 mt-0.5">exposé sur le pare-brise</div>
+                    <div class="text-base min-[360px]:text-lg sm:text-2xl font-semibold whitespace-nowrap">0 numéro</div>
+                    <div class="text-[11px] sm:text-xs text-neutral-500 mt-0.5">exposé sur le pare-brise</div>
                 </div>
                 <div>
-                    <div class="text-xl sm:text-2xl font-semibold">&lt; 5 sec</div>
-                    <div class="text-xs text-neutral-500 mt-0.5">pour envoyer une alerte</div>
+                    <div class="text-base min-[360px]:text-lg sm:text-2xl font-semibold whitespace-nowrap">&lt; 5 sec</div>
+                    <div class="text-[11px] sm:text-xs text-neutral-500 mt-0.5">pour envoyer une alerte</div>
                 </div>
                 <div>
-                    <div class="text-xl sm:text-2xl font-semibold">Sans app</div>
-                    <div class="text-xs text-neutral-500 mt-0.5">scan caméra natif</div>
+                    <div class="text-base min-[360px]:text-lg sm:text-2xl font-semibold whitespace-nowrap">Sans app</div>
+                    <div class="text-[11px] sm:text-xs text-neutral-500 mt-0.5">scan caméra natif</div>
                 </div>
             </div>
         </div>
 
-        <!-- Carte inclinée légèrement à la souris -->
-        <div class="hero-scene lg:col-span-5">
-            <div class="hero-tilt mx-auto max-w-md">
-                <div class="hero-card relative bg-[#0a0a0a] text-white rounded-3xl p-7 shadow-2xl border border-neutral-800">
-                    <div class="flex items-center justify-between mb-6">
-                        <span class="text-sm font-bold tracking-widest">NBEHNI.</span>
-                        <span class="px-2.5 py-1 text-[11px] font-medium bg-white/10 rounded-full text-neutral-200">Vignette active</span>
-                    </div>
+        <!-- Macaron Nbehni en 3D (même contenu que la vignette imprimée : logo, QR, darija + français) -->
+        <div class="hero-scene lg:col-span-5 flex justify-center">
+            <div class="sticker-stage" aria-hidden="true">
+                <div class="sticker-tilt">
+                    <div class="sticker-float">
+                        <!-- Épaisseur de l'autocollant : couches empilées derrière la face -->
+                        <span class="sticker-layer" style="--z:-2px"></span>
+                        <span class="sticker-layer" style="--z:-4px"></span>
+                        <span class="sticker-layer" style="--z:-6px"></span>
+                        <span class="sticker-layer" style="--z:-8px"></span>
+                        <span class="sticker-layer sticker-back" style="--z:-10px"></span>
 
-                    <div class="hero-qr bg-white text-[#0a0a0a] rounded-2xl p-6 flex flex-col items-center text-center">
-                        <div class="relative w-40 h-40 p-3 border-2 border-[#0a0a0a] rounded-2xl flex items-center justify-center mb-4 overflow-hidden">
-                            <div class="hero-scan-line absolute left-2 right-2 h-0.5 bg-emerald-500/80 shadow-[0_0_8px_#10b981] pointer-events-none"></div>
-                            <svg viewBox="0 0 100 100" class="w-full h-full fill-[#0a0a0a]" aria-hidden="true">
-                                <rect x="6" y="6" width="28" height="28" rx="4" fill="none" stroke="#0a0a0a" stroke-width="6" />
-                                <rect x="14" y="14" width="12" height="12" rx="2" />
-                                <rect x="66" y="6" width="28" height="28" rx="4" fill="none" stroke="#0a0a0a" stroke-width="6" />
-                                <rect x="74" y="14" width="12" height="12" rx="2" />
-                                <rect x="6" y="66" width="28" height="28" rx="4" fill="none" stroke="#0a0a0a" stroke-width="6" />
-                                <rect x="14" y="74" width="12" height="12" rx="2" />
-                                <rect x="44" y="10" width="8" height="8" />
-                                <rect x="44" y="26" width="8" height="16" />
-                                <rect x="10" y="44" width="16" height="8" />
-                                <rect x="34" y="44" width="12" height="12" rx="2" />
-                                <rect x="54" y="44" width="8" height="8" />
-                                <rect x="70" y="44" width="20" height="8" />
-                                <rect x="44" y="62" width="12" height="8" />
-                                <rect x="64" y="62" width="12" height="12" />
-                                <rect x="82" y="62" width="8" height="20" />
-                                <rect x="44" y="78" width="8" height="12" />
-                                <rect x="60" y="82" width="16" height="8" />
-                            </svg>
-                        </div>
-                        <p class="text-xs font-semibold uppercase tracking-wider">Un souci avec ce véhicule ?</p>
-                        <p class="text-[11px] text-neutral-500 mt-1">Scannez ce QR Code pour alerter le conducteur anonymement</p>
-                    </div>
-
-                    <div class="hero-notif mt-5 bg-neutral-800 border border-white/15 rounded-2xl p-3.5 flex items-center gap-3 shadow-xl">
-                        <div class="w-9 h-9 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
-                            <i data-lucide="bell-ring" class="w-4 h-4"></i>
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center justify-between text-xs">
-                                <span class="font-medium text-white">Alerte reçue à l'instant</span>
-                                <span class="text-[10px] text-neutral-400">Maintenant</span>
+                        <div class="sticker-face">
+                            <div class="flex items-center justify-center mb-3">
+                                <img src="~/images/logo/logo.svg" alt="" class="h-6 w-auto object-contain" asp-append-version="true" />
                             </div>
-                            <p class="text-xs text-neutral-300 truncate">« Vos phares de croisement sont restés allumés. »</p>
+
+                            <div class="relative mx-auto w-40 h-40 sm:w-44 sm:h-44 p-2.5 bg-white rounded-xl border border-neutral-200 overflow-hidden">
+                                <div class="hero-scan-line absolute left-2 right-2 h-0.5 bg-emerald-500/80 shadow-[0_0_8px_#10b981] pointer-events-none"></div>
+                                <svg viewBox="0 0 29 29" class="w-full h-full" shape-rendering="crispEdges">
+                                    <path fill="#0a0a0a" d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2zM22 0h7v7h-7zM23 1v5h5V1zM24 2h3v3h-3zM0 22h7v7H0zM1 23v5h5v-5zM2 24h3v3H2zM8 0h1v1H8zM10 0h2v1h-2zM13 0h1v2h-1zM15 0h3v1h-3zM19 0h2v2h-2zM9 1h1v2H9zM11 2h2v1h-2zM15 2h1v2h-1zM17 2h3v1h-3zM8 3h1v1H8zM12 3h2v2h-2zM18 4h2v1h-2zM8 5h3v1H8zM14 5h1v1h-1zM16 5h1v2h-1zM20 5h1v2h-1zM8 7h1v1H8zM10 6h1v3h-1zM12 7h3v1h-3zM18 7h1v1h-1zM0 8h1v1H0zM2 8h4v1H2zM7 8h2v1H7zM13 8h1v2h-1zM15 8h2v1h-2zM19 8h3v1h-3zM23 8h2v1h-2zM26 8h3v1h-3zM1 10h2v1H1zM4 9h1v2H4zM6 10h3v1H6zM11 10h1v1h-1zM14 10h3v1h-3zM18 9h1v3h-1zM21 10h2v1h-2zM25 9h1v2h-1zM27 10h2v1h-2zM0 12h1v2H0zM2 12h3v1H2zM7 11h1v2H7zM9 12h2v1H9zM12 12h1v3h-1zM15 12h2v1h-2zM20 12h1v1h-1zM22 12h3v1h-3zM26 11h1v2h-1zM3 14h2v1H3zM6 14h1v2H6zM8 14h3v1H8zM14 14h1v1h-1zM16 14h4v1h-4zM21 14h1v2h-1zM24 14h2v1h-2zM28 13h1v3h-1zM1 16h1v1H1zM3 16h2v2H3zM8 16h1v2H8zM10 16h2v1h-2zM13 16h2v2h-2zM17 16h1v1h-1zM19 16h1v2h-1zM23 16h3v1h-3zM0 18h1v1H0zM6 18h1v1H6zM10 18h1v2h-1zM12 19h2v1h-2zM16 18h2v1h-2zM21 18h1v1h-1zM24 18h1v2h-1zM26 18h2v1h-2zM2 20h3v1H2zM7 20h2v1H7zM15 20h1v2h-1zM17 20h3v1h-3zM22 20h1v1h-1zM8 22h2v1H8zM11 21h1v2h-1zM13 22h1v1h-1zM18 22h3v1h-3zM22 22h4v1h-4zM27 21h1v3h-1zM9 24h2v1H9zM12 24h3v1h-3zM16 23h1v2h-1zM19 24h1v1h-1zM21 24h2v2h-2zM25 24h1v1h-1zM8 26h1v2H8zM10 26h2v1h-2zM14 26h1v1h-1zM16 26h3v1h-3zM20 27h2v1h-2zM24 26h1v1h-1zM26 26h3v1h-3zM10 28h3v1h-3zM15 28h1v1h-1zM18 28h1v1h-1zM23 28h2v1h-2zM27 28h2v1h-2z"/>
+                                </svg>
+                            </div>
+
+                            <div class="mt-3 space-y-1.5 text-center">
+                                <div dir="rtl" lang="ar-MA" class="pb-1.5 border-b border-neutral-100">
+                                    <p class="text-[13px] font-bold text-[#0a0a0a] leading-snug">كاين شي مشكل؟</p>
+                                    <p class="text-[11px] text-neutral-600 leading-tight">سكاني باش تعلم مولاها</p>
+                                </div>
+                                <div lang="fr">
+                                    <p class="text-[11px] font-semibold text-[#0a0a0a] leading-snug">Un souci avec ce véhicule ?</p>
+                                    <p class="text-[10px] text-neutral-500 leading-tight">Scannez pour prévenir le conducteur</p>
+                                </div>
+                            </div>
+
+                            <span class="sticker-glare"></span>
+                        </div>
+
+                        <!-- Notification qui « sort » du macaron -->
+                        <div class="sticker-notif bg-[#0a0a0a] text-white border border-white/10 rounded-2xl p-3 flex items-center gap-2.5 shadow-2xl">
+                            <span class="w-8 h-8 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
+                                <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                            </span>
+                            <span class="min-w-0">
+                                <span class="block text-[11px] font-medium">Alerte reçue</span>
+                                <span class="block text-[10px] text-neutral-300 whitespace-nowrap">Phares restés allumés</span>
+                            </span>
                         </div>
                     </div>
                 </div>
+                <span class="sticker-shadow"></span>
             </div>
         </div>
     </div>
 </section>
 
-<!-- ==================== 2. COMMENT ÇA MARCHE (timeline texte) ==================== -->
-<section id="fonctionnement" class="steps-section py-20 lg:py-24 bg-white">
-    <div class="w-full max-w-6xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+<!-- ==================== 2. VIDÉO DE PRÉSENTATION ==================== -->
+<section id="video" class="py-16 sm:py-20 lg:py-24 bg-neutral-50 border-b border-neutral-200/80">
+    <div class="max-w-5xl mx-auto px-5 sm:px-6">
+        <div class="video-header text-center max-w-2xl mx-auto mb-10">
+            <span class="text-xs font-semibold uppercase tracking-widest text-neutral-400">En vidéo</span>
+            <h2 class="text-3xl sm:text-4xl font-semibold mt-2 mb-3">Nbehni en 1 minute</h2>
+            <p class="text-neutral-500 text-sm sm:text-base font-light">
+                Du collage de la vignette à l'alerte reçue sur votre téléphone : découvrez comment Nbehni vous prévient sans jamais révéler votre numéro.
+            </p>
+        </div>
+
+        <div class="video-frame relative rounded-3xl overflow-hidden border border-neutral-200 bg-[#0a0a0a] shadow-xl aspect-video">
+            @if (promoVideoExists)
+            {
+                <video class="w-full h-full object-cover" controls playsinline preload="metadata"
+                       poster="@(promoPosterExists ? Url.Content("~/videos/nbehni-promo.jpg") : null)">
+                    <source src="~/videos/nbehni-promo.mp4" type="video/mp4" />
+                    Votre navigateur ne peut pas lire cette vidéo.
+                </video>
+            }
+            else
+            {
+                <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-6 text-white">
+                    <span class="w-16 h-16 rounded-full bg-white/10 border border-white/20 flex items-center justify-center mb-4">
+                        <i data-lucide="play" class="w-7 h-7 ms-1"></i>
+                    </span>
+                    <p class="text-base font-semibold">Vidéo bientôt disponible</p>
+                    <p class="text-xs text-neutral-400 mt-1">La présentation de Nbehni arrive très vite.</p>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- ==================== 3. COMMENT ÇA MARCHE (timeline texte) ==================== -->
+<section id="fonctionnement" class="steps-section py-16 sm:py-20 lg:py-24 bg-white">
+    <div class="w-full max-w-6xl mx-auto px-5 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
 
         <div class="lg:col-span-5">
             <span class="text-xs font-semibold uppercase tracking-widest text-neutral-400">Simple &amp; rapide</span>
@@ -175,130 +211,8 @@
     </div>
 </section>
 
-<!-- ==================== 3. SIMULATEUR (non épinglé : l'utilisateur interagit) ==================== -->
-<section id="demonstration" class="py-20 lg:py-24 bg-neutral-50 border-y border-neutral-200/80">
-    <div class="max-w-6xl mx-auto px-6">
-        <div class="max-w-2xl mb-12">
-            <span class="text-xs font-semibold uppercase tracking-widest text-neutral-400">Démonstration interactive</span>
-            <h2 class="text-3xl sm:text-4xl font-semibold mt-2 mb-3">Testez l'expérience en direct</h2>
-            <p class="text-neutral-500 text-sm sm:text-base font-light">
-                Simulez un passant qui scanne votre pare-brise à gauche et observez la notification reçue instantanément sur votre téléphone à droite. Simulation locale : rien n'est envoyé.
-            </p>
-        </div>
-
-        <div class="demo-container grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            <div class="demo-panel lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border border-neutral-200 shadow-sm flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between pb-4 mb-6 border-b border-neutral-100">
-                        <div class="flex items-center gap-2.5">
-                            <span class="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center">
-                                <i data-lucide="scan-line" class="w-4 h-4 text-[#0a0a0a]"></i>
-                            </span>
-                            <div>
-                                <div class="text-sm font-semibold">1. Écran du passant (après scan)</div>
-                                <div class="text-xs text-neutral-400">Aucune inscription requise</div>
-                            </div>
-                        </div>
-                        <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-600">Véhicule #NB-204</span>
-                    </div>
-
-                    <p class="block text-xs font-medium text-neutral-700 mb-3" id="demoReasonsLabel">Choisissez le motif de l'alerte :</p>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5" role="group" aria-labelledby="demoReasonsLabel">
-                        <button type="button" data-reason="Phares restés allumés" data-badge="Batterie" aria-pressed="true"
-                                class="demo-reason-btn text-left p-3.5 rounded-xl border-[1.5px] border-[#0a0a0a] bg-neutral-50 transition flex items-center gap-3">
-                            <i data-lucide="lightbulb" class="w-4 h-4 shrink-0 text-amber-500"></i>
-                            <div>
-                                <div class="text-xs font-semibold">Phares allumés</div>
-                                <div class="text-[11px] text-neutral-500">Risque de batterie à plat</div>
-                            </div>
-                        </button>
-
-                        <button type="button" data-reason="Stationnement gênant / Risque de fourrière" data-badge="Urgent" aria-pressed="false"
-                                class="demo-reason-btn text-left p-3.5 rounded-xl border-[1.5px] border-neutral-200 hover:border-neutral-400 transition flex items-center gap-3">
-                            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 text-red-500"></i>
-                            <div>
-                                <div class="text-xs font-semibold">Stationnement gênant</div>
-                                <div class="text-[11px] text-neutral-500">Sortie bloquée ou fourrière</div>
-                            </div>
-                        </button>
-
-                        <button type="button" data-reason="Vitre ou portière restée ouverte" data-badge="Sécurité" aria-pressed="false"
-                                class="demo-reason-btn text-left p-3.5 rounded-xl border-[1.5px] border-neutral-200 hover:border-neutral-400 transition flex items-center gap-3">
-                            <i data-lucide="door-open" class="w-4 h-4 shrink-0 text-blue-600"></i>
-                            <div>
-                                <div class="text-xs font-semibold">Vitre / coffre ouvert</div>
-                                <div class="text-[11px] text-neutral-500">Intérieur exposé</div>
-                            </div>
-                        </button>
-
-                        <button type="button" data-reason="Pneu dégonflé ou choc constaté" data-badge="Incident" aria-pressed="false"
-                                class="demo-reason-btn text-left p-3.5 rounded-xl border-[1.5px] border-neutral-200 hover:border-neutral-400 transition flex items-center gap-3">
-                            <i data-lucide="circle-alert" class="w-4 h-4 shrink-0 text-neutral-700"></i>
-                            <div>
-                                <div class="text-xs font-semibold">Pneu crevé / incident</div>
-                                <div class="text-[11px] text-neutral-500">À vérifier avant départ</div>
-                            </div>
-                        </button>
-                    </div>
-
-                    <div class="mb-5">
-                        <label for="demoCustomNote" class="block text-xs font-medium text-neutral-700 mb-1.5">Message complémentaire <span class="text-neutral-400 font-light">(optionnel)</span></label>
-                        <input id="demoCustomNote" type="text" maxlength="120"
-                               placeholder="Ex : Garé devant le portail bleu, la police passe dans la rue..."
-                               class="w-full px-4 py-3 text-sm bg-neutral-100 border-[1.5px] border-transparent rounded-xl outline-none focus:bg-white focus:border-[#0a0a0a] transition" />
-                    </div>
-                </div>
-
-                <button type="button" id="sendDemoAlertBtn"
-                        class="w-full py-3.5 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
-                    <i data-lucide="send" class="w-4 h-4"></i>
-                    <span>Envoyer l'alerte de démonstration</span>
-                </button>
-            </div>
-
-            <div class="demo-panel lg:col-span-5 bg-[#0a0a0a] text-white rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between pb-4 mb-6 border-b border-neutral-800">
-                        <div class="flex items-center gap-2.5">
-                            <span class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
-                                <i data-lucide="smartphone" class="w-4 h-4 text-white"></i>
-                            </span>
-                            <div>
-                                <div class="text-sm font-semibold">2. Votre téléphone (propriétaire)</div>
-                                <div class="text-xs text-neutral-400">Réception en temps réel</div>
-                            </div>
-                        </div>
-                        <span class="inline-flex items-center gap-1.5 text-[11px] text-emerald-400">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400"></span> En ligne
-                        </span>
-                    </div>
-
-                    <div id="demoFeed" class="space-y-3" aria-live="polite">
-                        <div data-placeholder class="p-4 rounded-2xl bg-white/10 border border-white/10">
-                            <div class="flex items-center justify-between text-xs mb-1.5">
-                                <span class="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 font-medium">Batterie</span>
-                                <span class="text-neutral-400">Prêt à tester</span>
-                            </div>
-                            <div class="text-sm font-medium">Phares restés allumés</div>
-                            <p class="text-xs text-neutral-300 mt-1">Cliquez sur « Envoyer l'alerte de démonstration » pour voir la notification apparaître ici.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mt-6 pt-4 border-t border-neutral-800 flex items-center justify-between text-xs text-neutral-400">
-                    <span class="inline-flex items-center gap-1.5">
-                        <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
-                        Votre numéro reste 100 % masqué
-                    </span>
-                    <span id="demoCounter">0 alerte testée</span>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
 <!-- ==================== 4. AVANTAGES (grille de cartes) ==================== -->
-<section id="avantages" class="h-section py-20 lg:py-24 bg-white">
+<section id="avantages" class="h-section py-16 sm:py-20 lg:py-24 bg-neutral-50 border-t border-neutral-200/80">
     <div class="h-header w-full max-w-6xl mx-auto px-6 mb-14">
         <div class="max-w-2xl">
             <span class="text-xs font-semibold uppercase tracking-widest text-neutral-400">Pourquoi Nbehni</span>
@@ -349,7 +263,7 @@
 </section>
 
 <!-- ==================== 5. FAQ (details/summary natif, accessible, sans JS) ==================== -->
-<section id="faq" class="py-20 lg:py-24 bg-neutral-50 border-t border-neutral-200/80">
+<section id="faq" class="py-16 sm:py-20 lg:py-24 bg-white border-t border-neutral-200/80">
     <div class="max-w-3xl mx-auto px-6">
         <div class="text-center mb-12">
             <span class="text-xs font-semibold uppercase tracking-widest text-neutral-400">Questions fréquentes</span>
@@ -357,7 +271,7 @@
         </div>
 
         <div class="space-y-3">
-            <details class="group bg-white border border-neutral-200 rounded-2xl overflow-hidden">
+            <details class="group bg-neutral-50 border border-neutral-200 rounded-2xl overflow-hidden">
                 <summary class="flex items-center justify-between gap-4 px-6 py-4 text-sm font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                     <span>Le passant doit-il installer une application pour me prévenir ?</span>
                     <i data-lucide="chevron-down" class="w-4 h-4 text-neutral-500 shrink-0 transition-transform group-open:rotate-180"></i>
@@ -367,7 +281,7 @@
                 </div>
             </details>
 
-            <details class="group bg-white border border-neutral-200 rounded-2xl overflow-hidden">
+            <details class="group bg-neutral-50 border border-neutral-200 rounded-2xl overflow-hidden">
                 <summary class="flex items-center justify-between gap-4 px-6 py-4 text-sm font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                     <span>Mes données personnelles sont-elles visibles lors du scan ?</span>
                     <i data-lucide="chevron-down" class="w-4 h-4 text-neutral-500 shrink-0 transition-transform group-open:rotate-180"></i>
@@ -377,7 +291,7 @@
                 </div>
             </details>
 
-            <details class="group bg-white border border-neutral-200 rounded-2xl overflow-hidden">
+            <details class="group bg-neutral-50 border border-neutral-200 rounded-2xl overflow-hidden">
                 <summary class="flex items-center justify-between gap-4 px-6 py-4 text-sm font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                     <span>Comment imprimer et fixer mon QR Code sur mon véhicule ?</span>
                     <i data-lucide="chevron-down" class="w-4 h-4 text-neutral-500 shrink-0 transition-transform group-open:rotate-180"></i>
@@ -387,7 +301,7 @@
                 </div>
             </details>
 
-            <details class="group bg-white border border-neutral-200 rounded-2xl overflow-hidden">
+            <details class="group bg-neutral-50 border border-neutral-200 rounded-2xl overflow-hidden">
                 <summary class="flex items-center justify-between gap-4 px-6 py-4 text-sm font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                     <span>Que se passe-t-il si je perds ou abîme mon autocollant QR Code ?</span>
                     <i data-lucide="chevron-down" class="w-4 h-4 text-neutral-500 shrink-0 transition-transform group-open:rotate-180"></i>
@@ -401,9 +315,9 @@
 </section>
 
 <!-- ==================== 6. CTA FINAL ==================== -->
-<section class="cta-scene py-16 lg:py-20 bg-white">
+<section class="cta-scene pb-16 lg:pb-20 bg-white">
     <div class="max-w-5xl mx-auto px-6">
-        <div class="cta-box bg-[#0a0a0a] text-white rounded-3xl p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+        <div class="cta-box bg-[#0a0a0a] text-white rounded-3xl p-7 sm:p-10 lg:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
             @if (isAuth)
             {
                 <div class="max-w-xl">
@@ -414,7 +328,7 @@
                 </div>
                 <div class="flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0">
                     <a asp-controller="Dashboard" asp-action="Index"
-                       class="px-6 py-3.5 text-sm font-medium text-[#0a0a0a] bg-white border-[1.5px] border-white rounded-xl inline-flex items-center justify-center gap-2 hover:bg-transparent hover:text-white transition">
+                       class="px-6 py-3.5 text-sm font-medium text-[#0a0a0a] bg-white border-[1.5px] border-white rounded-xl inline-flex items-center justify-center gap-2 whitespace-nowrap hover:bg-transparent hover:text-white transition">
                         <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
                         <span>Retour au dashboard</span>
                     </a>
@@ -430,12 +344,12 @@
                 </div>
                 <div class="flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0">
                     <a asp-controller="Auth" asp-action="Register"
-                       class="px-6 py-3.5 text-sm font-medium text-[#0a0a0a] bg-white border-[1.5px] border-white rounded-xl inline-flex items-center justify-center gap-2 hover:bg-transparent hover:text-white transition">
+                       class="px-6 py-3.5 text-sm font-medium text-[#0a0a0a] bg-white border-[1.5px] border-white rounded-xl inline-flex items-center justify-center gap-2 whitespace-nowrap hover:bg-transparent hover:text-white transition">
                         <span>Créer mon compte</span>
                         <i data-lucide="arrow-right" class="w-4 h-4"></i>
                     </a>
                     <a asp-controller="Auth" asp-action="Index"
-                       class="px-6 py-3.5 text-sm font-medium text-white border-[1.5px] border-neutral-700 rounded-xl inline-flex items-center justify-center hover:border-white transition">
+                       class="px-6 py-3.5 text-sm font-medium text-white border-[1.5px] border-neutral-700 rounded-xl inline-flex items-center justify-center whitespace-nowrap hover:border-white transition">
                         Se connecter
                     </a>
                 </div>

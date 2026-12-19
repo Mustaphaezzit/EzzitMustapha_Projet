@@ -73,6 +73,16 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Vidéos : servies par le middleware classique, qui gère correctement les requêtes de plage (Range).
+// MapStaticAssets renvoyait le fichier entier à chaque plage demandée : le lecteur se figeait en cours de lecture.
+app.UseStaticFiles(new StaticFileOptions
+{
+    RequestPath = "/videos",
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(
+        Path.Combine(app.Environment.WebRootPath, "videos"))
+});
+
 app.UseRouting();
 
 app.UseAuthentication();

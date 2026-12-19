@@ -1,83 +1,15 @@
-﻿(function () {
+(function () {
     'use strict';
 
     var root = document.documentElement;
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var hasIO = 'IntersectionObserver' in window;
 
-    /* ---------- 1. Simulateur ---------- */
-    function initSimulator() {
-        var reasonBtns = document.querySelectorAll('.demo-reason-btn');
-        var customNote = document.getElementById('demoCustomNote');
-        var sendBtn = document.getElementById('sendDemoAlertBtn');
-        var feed = document.getElementById('demoFeed');
-        var counter = document.getElementById('demoCounter');
-        if (!sendBtn || !feed || !customNote || !counter) return;
-
-        var selectedReason = reasonBtns.length ? reasonBtns[0].dataset.reason : '';
-        var selectedBadge = reasonBtns.length ? reasonBtns[0].dataset.badge : '';
-        var alertCount = 0;
-
-        reasonBtns.forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                reasonBtns.forEach(function (b) {
-                    b.classList.remove('border-[#0a0a0a]', 'bg-neutral-50');
-                    b.classList.add('border-neutral-200');
-                    b.setAttribute('aria-pressed', 'false');
-                });
-                btn.classList.remove('border-neutral-200');
-                btn.classList.add('border-[#0a0a0a]', 'bg-neutral-50');
-                btn.setAttribute('aria-pressed', 'true');
-                selectedReason = btn.dataset.reason;
-                selectedBadge = btn.dataset.badge;
-            });
-        });
-
-        sendBtn.addEventListener('click', function () {
-            alertCount++;
-            var placeholder = feed.querySelector('[data-placeholder]');
-            if (placeholder) placeholder.remove();
-
-            var timeStr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            var noteText = customNote.value.trim() || 'Signalement anonyme envoyé via scan du QR Code pare-brise.';
-
-            var card = document.createElement('div');
-            card.className = 'pop-in p-4 rounded-2xl bg-white/15 border border-white/25';
-
-            var row = document.createElement('div');
-            row.className = 'flex items-center justify-between text-xs mb-1.5';
-            var badge = document.createElement('span');
-            badge.className = 'px-2 py-0.5 rounded-md bg-emerald-400/20 text-emerald-300 font-medium';
-            badge.textContent = selectedBadge;
-            var time = document.createElement('span');
-            time.className = 'text-neutral-300';
-            time.textContent = timeStr;
-            row.appendChild(badge);
-            row.appendChild(time);
-
-            var title = document.createElement('div');
-            title.className = 'text-sm font-semibold text-white';
-            title.textContent = selectedReason;
-            var body = document.createElement('p');
-            body.className = 'text-xs text-neutral-200 mt-1';
-            body.textContent = noteText;
-
-            card.appendChild(row);
-            card.appendChild(title);
-            card.appendChild(body);
-            feed.prepend(card);
-            while (feed.children.length > 3) feed.removeChild(feed.lastElementChild);
-
-            counter.textContent = alertCount + (alertCount > 1 ? ' alertes testées' : ' alerte testée');
-            customNote.value = '';
-        });
-    }
-
     /* ---------- 2. Apparition douce au scroll ---------- */
     function initReveal() {
         var groups = [
-            '.hero-stagger', '.hero-scene', '#fonctionnement .lg\\:col-span-5',
-            '#demonstration .max-w-2xl', '.demo-panel', '#avantages .h-header',
+            '.hero-stagger', '.hero-scene', '.video-header', '.video-frame',
+            '#fonctionnement .lg\\:col-span-5', '#avantages .h-header',
             '.h-card', '#faq details', '.cta-box'
         ];
         var els = [];
@@ -226,26 +158,35 @@
         });
     }
 
-    /* ---------- 4. Carte du hero : légère inclinaison à la souris ---------- */
+    /* ---------- 4. Macaron 3D du hero : inclinaison + reflet qui suivent la souris ---------- */
     function initTilt() {
         var scene = document.querySelector('.hero-scene');
-        var tilt = document.querySelector('.hero-tilt');
-        if (!scene || !tilt || !window.matchMedia('(hover: hover)').matches) return;
+        var stage = document.querySelector('.sticker-stage');
+        if (!scene || !stage || !window.matchMedia('(hover: hover)').matches) return;
 
-        var rx = 0, ry = 0, raf = 0;
+        var rest = { rx: 6, ry: -14, gx: 30, gy: 20 };   // position au repos (identique au CSS)
+        var cur = Object.assign({}, rest), raf = 0;
+
         function apply() {
-            tilt.style.transform = 'rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)';
+            stage.style.setProperty('--rx', cur.rx.toFixed(2) + 'deg');
+            stage.style.setProperty('--ry', cur.ry.toFixed(2) + 'deg');
+            stage.style.setProperty('--gx', cur.gx.toFixed(1) + '%');
+            stage.style.setProperty('--gy', cur.gy.toFixed(1) + '%');
             raf = 0;
         }
         function schedule() { if (!raf) raf = requestAnimationFrame(apply); }
 
         scene.addEventListener('pointermove', function (e) {
             var r = scene.getBoundingClientRect();
-            ry = ((e.clientX - r.left) / r.width - 0.5) * 14;
-            rx = -((e.clientY - r.top) / r.height - 0.5) * 10;
+            var px = (e.clientX - r.left) / r.width - 0.5;    // -0.5 .. 0.5
+            var py = (e.clientY - r.top) / r.height - 0.5;
+            cur.ry = px * 34;
+            cur.rx = -py * 24;
+            cur.gx = 50 + px * 80;
+            cur.gy = 50 + py * 80;
             schedule();
         });
-        scene.addEventListener('pointerleave', function () { rx = 3; ry = -6; schedule(); });
+        scene.addEventListener('pointerleave', function () { cur = Object.assign({}, rest); schedule(); });
     }
 
     /* ---------- 5. Barre de progression + menu qui suit la section visible ---------- */
@@ -291,7 +232,6 @@
     }
 
     /* ---------- Démarrage ---------- */
-    initSimulator();
     initAnchors();
     if (hasIO && !reduce) {
         root.classList.add('anim');

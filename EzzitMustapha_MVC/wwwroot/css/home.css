@@ -1,4 +1,4 @@
-﻿/* Page d'accueil : animations légères (CSS + IntersectionObserver, sans bibliothèque).
+/* Page d'accueil : animations légères (CSS + IntersectionObserver, sans bibliothèque).
    Tout est visible par défaut ; les états masqués n'existent que si html.anim est posé par home.js
    (JS actif et prefers-reduced-motion non activé). */
 
@@ -24,43 +24,132 @@ section[id] {
     pointer-events: none;
 }
 
-/* ---------- Hero ---------- */
-.hero-scene {
-    perspective: 1000px;
+/* ---------- Hero : macaron Nbehni en 3D ---------- */
+.sticker-stage {
+    --rx: 6deg;               /* inclinaison pilotée par home.js (souris) */
+    --ry: -14deg;
+    --gx: 30%;                /* position du reflet */
+    --gy: 20%;
+    position: relative;
+    perspective: 1100px;
+    padding: 1.5rem 2.5rem 3rem;
 }
 
-.hero-tilt {
-    transform: rotateX(3deg) rotateY(-6deg);
-    transition: transform .25s ease-out;
+.sticker-tilt {
+    transform-style: preserve-3d;
+    transform: rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform .35s cubic-bezier(.2,.7,.2,1);
     will-change: transform;
+}
+
+.sticker-float {
+    position: relative;
+    transform-style: preserve-3d;
+    animation: sticker-float 6s ease-in-out infinite;
+}
+
+/* Face avant : même maquette que la vignette imprimée (Vehicles/Details) */
+.sticker-face {
+    position: relative;
+    width: 15rem;
+    padding: 1.1rem 1.1rem 1rem;
+    background: #fff;
+    border: 3px solid #0a0a0a;
+    border-radius: 1.75rem;
+    overflow: hidden;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+}
+
+/* Épaisseur : copies de la forme, décalées vers l'arrière */
+.sticker-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: 1.75rem;
+    background: #1f1f1f;
+    border: 3px solid #0a0a0a;
+    transform: translateZ(var(--z));
+}
+
+.sticker-back {
+    background: #0a0a0a;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,.45);
+}
+
+/* Reflet brillant (plastique) qui suit la souris */
+.sticker-glare {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at var(--gx) var(--gy), rgba(255,255,255,.55), rgba(255,255,255,0) 45%),
+                linear-gradient(115deg, rgba(255,255,255,0) 40%, rgba(255,255,255,.35) 50%, rgba(255,255,255,0) 60%);
+    background-size: 100% 100%, 250% 100%;
+    animation: sticker-shine 5s ease-in-out infinite;
+    mix-blend-mode: soft-light;
+}
+
+/* Notification posée en avant du macaron (profondeur), sur le coin du QR : le texte darija / français reste lisible */
+.sticker-notif {
+    position: absolute;
+    right: -3rem;
+    top: 8.25rem;
+    transform: translateZ(60px);
+    animation: notif-pop 6s ease-in-out infinite;
+}
+
+/* Ombre au sol, qui respire avec le flottement */
+.sticker-shadow {
+    position: absolute;
+    left: 50%;
+    bottom: .5rem;
+    width: 12rem;
+    height: 1.25rem;
+    margin-left: -6rem;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(0,0,0,.28), rgba(0,0,0,0));
+    animation: sticker-shadow 6s ease-in-out infinite;
 }
 
 .hero-scan-line {
     animation: hero-scan 2.2s ease-in-out infinite alternate;
 }
 
-.hero-notif {
-    animation: hero-float 3.6s ease-in-out infinite alternate;
+@keyframes sticker-float {
+    0%, 100% { transform: translateY(0) rotateZ(-1deg); }
+    50%      { transform: translateY(-12px) rotateZ(1deg); }
+}
+
+@keyframes sticker-shadow {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50%      { transform: scale(.82); opacity: .65; }
+}
+
+@keyframes sticker-shine {
+    0%, 100% { background-position: 0 0, 120% 0; }
+    50%      { background-position: 0 0, -20% 0; }
+}
+
+@keyframes notif-pop {
+    0%, 100% { transform: translateZ(60px) translateY(0); }
+    50%      { transform: translateZ(60px) translateY(-6px); }
 }
 
 @keyframes hero-scan {
-    from {
-        top: .75rem;
-    }
-
-    to {
-        top: calc(100% - .875rem);
-    }
+    from { top: .6rem; }
+    to   { top: calc(100% - .75rem); }
 }
 
-@keyframes hero-float {
-    from {
-        transform: translateY(0);
-    }
+/* Petits écrans : macaron un peu plus petit, notification moins décalée */
+@media (max-width: 400px) {
+    .sticker-stage { padding: 1rem 1.75rem 2.5rem; }
+    .sticker-face { width: 13.5rem; }
+    .sticker-notif { right: -1.25rem; top: 7.5rem; }
+}
 
-    to {
-        transform: translateY(-5px);
-    }
+/* ---------- Vidéo ---------- */
+.video-frame video {
+    display: block;
+    background: #0a0a0a;
 }
 
 /* ---------- Apparition au scroll ---------- */
@@ -137,29 +226,12 @@ section[id] {
     color: #0a0a0a;
 }
 
-/* ---------- Simulateur : arrivée d'une alerte ---------- */
-.pop-in {
-    animation: pop-in .35s ease-out;
-}
-
-@keyframes pop-in {
-    from {
-        opacity: 0;
-        transform: translateY(-12px) scale(.96);
-    }
-
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .hero-scan-line, .hero-notif, .pop-in {
+    .hero-scan-line, .sticker-float, .sticker-glare, .sticker-notif, .sticker-shadow {
         animation: none;
     }
 
-    .hero-tilt {
+    .sticker-tilt {
         transition: none;
     }
 }

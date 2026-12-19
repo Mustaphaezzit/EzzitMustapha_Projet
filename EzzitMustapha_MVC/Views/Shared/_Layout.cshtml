@@ -1,4 +1,4 @@
-﻿@using System.Security.Claims
+@using System.Security.Claims
 @{
     var isAuth = User.Identity?.IsAuthenticated == true;
     var role = isAuth ? User.FindFirstValue(ClaimTypes.Role) : null;
@@ -44,25 +44,26 @@
     </a>
 
     <header id="mainHeader" class="sticky top-0 z-50 bg-white/85 backdrop-blur-md border-b border-neutral-200/80 transition-shadow">
-        <div class="max-w-6xl mx-auto px-6 h-16 lg:h-[72px] flex items-center justify-between">
+        <div class="max-w-6xl mx-auto px-5 sm:px-6 h-16 lg:h-[72px] flex items-center justify-between gap-4">
 
-            <a asp-controller="Home" asp-action="Index" class="flex items-center gap-2.5 text-xl lg:text-2xl font-bold tracking-wider">
+            <a asp-controller="Home" asp-action="Index" class="flex items-center gap-2.5 shrink-0" aria-label="Nbehni, accueil">
                 <img src="~/images/logo/logo.svg" alt="Logo Nbehni" class="h-8 lg:h-9 w-auto object-contain" asp-append-version="true" />
             </a>
 
-            <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-neutral-600" aria-label="Navigation principale">
+            <nav class="hidden lg:flex items-center gap-6 xl:gap-8 text-sm font-medium text-neutral-600 whitespace-nowrap" aria-label="Navigation principale">
                 <a asp-controller="Home" asp-action="Index" asp-fragment="fonctionnement" class="hover:text-[#0a0a0a] transition">Comment ça marche</a>
-                <a asp-controller="Home" asp-action="Index" asp-fragment="demonstration" class="hover:text-[#0a0a0a] transition">Démonstration</a>
-                <a asp-controller="Home" asp-action="Index" asp-fragment="avantages" class="hover:text-[#0a0a0a] transition">Confidentialité</a>
+                <a asp-controller="Home" asp-action="Index" asp-fragment="video" class="hover:text-[#0a0a0a] transition">Vidéo</a>
+                <a asp-controller="Home" asp-action="Index" asp-fragment="avantages" class="hover:text-[#0a0a0a] transition">Avantages</a>
                 <a asp-controller="Home" asp-action="Index" asp-fragment="faq" class="hover:text-[#0a0a0a] transition">FAQ</a>
             </nav>
 
-            <!-- Actions desktop -->
-            <div class="hidden md:flex items-center gap-3">
+            <div class="flex items-center gap-2 shrink-0">
+            <!-- Actions : visibles dès la tablette -->
+            <div class="hidden md:flex items-center gap-2 lg:gap-3">
                 @if (isAuth)
                 {
                     <a asp-controller="@dashboardController" asp-action="Index"
-                       class="px-4 py-2.5 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
+                       class="px-4 py-2.5 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 whitespace-nowrap hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
                         <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
                         <span>Retour au dashboard</span>
                     </a>
@@ -77,35 +78,36 @@
                 else
                 {
                     <a asp-controller="Auth" asp-action="Index"
-                       class="px-4 py-2.5 text-sm font-medium text-neutral-700 hover:text-[#0a0a0a] rounded-xl hover:bg-neutral-100 transition">
+                       class="px-4 py-2.5 text-sm font-medium text-neutral-700 whitespace-nowrap hover:text-[#0a0a0a] rounded-xl hover:bg-neutral-100 transition">
                         Connexion
                     </a>
                     <a asp-controller="Auth" asp-action="Register"
-                       class="px-4 py-2.5 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
+                       class="px-4 py-2.5 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 whitespace-nowrap hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
                         <span>Créer mon QR Code</span>
                         <i data-lucide="arrow-right" class="w-4 h-4 rtl:rotate-180"></i>
                     </a>
                 }
             </div>
 
-            <!-- Bouton menu mobile -->
+            <!-- Bouton menu : mobile et tablette -->
             <button type="button" id="mobileMenuBtn" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="mobileMenu"
-                    class="md:hidden p-2 rounded-xl text-neutral-700 hover:bg-neutral-100 transition">
+                    class="lg:hidden p-2 rounded-xl text-neutral-700 hover:bg-neutral-100 transition">
                 <i data-lucide="menu" id="menuIconOpen" class="w-5 h-5"></i>
                 <i data-lucide="x" id="menuIconClose" class="w-5 h-5 hidden"></i>
             </button>
+            </div>
         </div>
 
         <!-- Menu mobile -->
-        <div id="mobileMenu" class="hidden md:hidden border-t border-neutral-200 bg-white px-6 py-5 space-y-4">
+        <div id="mobileMenu" class="hidden lg:hidden border-t border-neutral-200 bg-white px-5 sm:px-6 py-5 space-y-4">
             <nav class="flex flex-col space-y-3 text-sm font-medium text-neutral-700" aria-label="Navigation mobile">
                 <a asp-controller="Home" asp-action="Index" asp-fragment="fonctionnement" class="mobile-nav-link py-1.5 hover:text-[#0a0a0a]">Comment ça marche</a>
-                <a asp-controller="Home" asp-action="Index" asp-fragment="demonstration" class="mobile-nav-link py-1.5 hover:text-[#0a0a0a]">Démonstration interactive</a>
-                <a asp-controller="Home" asp-action="Index" asp-fragment="avantages" class="mobile-nav-link py-1.5 hover:text-[#0a0a0a]">Confidentialité</a>
+                <a asp-controller="Home" asp-action="Index" asp-fragment="video" class="mobile-nav-link py-1.5 hover:text-[#0a0a0a]">Vidéo de présentation</a>
+                <a asp-controller="Home" asp-action="Index" asp-fragment="avantages" class="mobile-nav-link py-1.5 hover:text-[#0a0a0a]">Avantages</a>
                 <a asp-controller="Home" asp-action="Index" asp-fragment="faq" class="mobile-nav-link py-1.5 hover:text-[#0a0a0a]">FAQ</a>
             </nav>
 
-            <div class="pt-3 border-t border-neutral-200 flex flex-col gap-2.5">
+            <div class="md:hidden pt-3 border-t border-neutral-200 flex flex-col gap-2.5">
                 @if (isAuth)
                 {
                     <a asp-controller="@dashboardController" asp-action="Index"
@@ -142,22 +144,22 @@
     </main>
 
     <footer class="border-t border-neutral-200 bg-neutral-50 text-neutral-600">
-        <div class="max-w-6xl mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
-            <div class="md:col-span-2">
-                <a asp-controller="Home" asp-action="Index" class="inline-flex items-center gap-2.5 text-xl font-bold tracking-wider text-[#0a0a0a] mb-3">
-                    <img src="~/images/logo/logo.svg" alt="Logo Nbehni" class="h-7 w-auto object-contain" asp-append-version="true" />
-                    <span>NBEHNI.</span>
+        <div class="max-w-6xl mx-auto px-5 sm:px-6 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
+            <div class="sm:col-span-2">
+                <a asp-controller="Home" asp-action="Index" class="inline-flex items-center mb-4" aria-label="Nbehni, accueil">
+                    <img src="~/images/logo/logo.svg" alt="Logo Nbehni" class="h-8 w-auto object-contain" asp-append-version="true" />
                 </a>
-                <p class="text-xs text-neutral-500 max-w-sm leading-relaxed">
+                <p class="text-sm text-neutral-500 max-w-sm leading-relaxed">
                     La solution citoyenne et anonyme pour prévenir un conducteur en cas d'oubli ou d'urgence autour de son véhicule, sans jamais exposer ses coordonnées personnelles.
                 </p>
             </div>
 
             <div>
                 <h3 class="text-xs font-semibold uppercase tracking-wider text-[#0a0a0a] mb-3">Plateforme</h3>
-                <ul class="space-y-2 text-xs text-neutral-500">
+                <ul class="space-y-2.5 text-sm text-neutral-500">
                     <li><a asp-controller="Home" asp-action="Index" asp-fragment="fonctionnement" class="hover:text-[#0a0a0a] transition">Comment ça marche</a></li>
-                    <li><a asp-controller="Home" asp-action="Index" asp-fragment="demonstration" class="hover:text-[#0a0a0a] transition">Simulateur de scan</a></li>
+                    <li><a asp-controller="Home" asp-action="Index" asp-fragment="video" class="hover:text-[#0a0a0a] transition">Vidéo de présentation</a></li>
+                    <li><a asp-controller="Home" asp-action="Index" asp-fragment="avantages" class="hover:text-[#0a0a0a] transition">Avantages</a></li>
                     @if (isAuth)
                     {
                         <li><a asp-controller="@dashboardController" asp-action="Index" class="hover:text-[#0a0a0a] transition">Mon dashboard</a></li>
@@ -171,7 +173,7 @@
 
             <div>
                 <h3 class="text-xs font-semibold uppercase tracking-wider text-[#0a0a0a] mb-3">Sécurité &amp; Légal</h3>
-                <ul class="space-y-2 text-xs text-neutral-500">
+                <ul class="space-y-2.5 text-sm text-neutral-500">
                     <li><a asp-controller="Home" asp-action="Privacy" class="hover:text-[#0a0a0a] transition">Politique de confidentialité</a></li>
                     <li><a asp-controller="Home" asp-action="Index" asp-fragment="faq" class="hover:text-[#0a0a0a] transition">Questions fréquentes</a></li>
                     @if (!isAuth)
@@ -183,7 +185,7 @@
         </div>
 
         <div class="border-t border-neutral-200/80">
-            <div class="max-w-6xl mx-auto px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-neutral-400">
+            <div class="max-w-6xl mx-auto px-5 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-neutral-400 text-center sm:text-start">
                 <span>&copy; @DateTime.UtcNow.Year Nbehni. Tous droits réservés.</span>
                 <span class="inline-flex items-center gap-1.5">
                     <i data-lucide="shield-check" class="w-3.5 h-3.5 text-neutral-500"></i>
