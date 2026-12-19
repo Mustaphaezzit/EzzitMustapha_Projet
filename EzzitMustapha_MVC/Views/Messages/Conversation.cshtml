@@ -118,6 +118,17 @@
                         </button>
                     </form>
                 }
+                @if (Model.Messages.Any(m => !m.Mine))
+                {
+                    <partial name="_ReportForm" model="@(new ReportFormViewModel
+                    {
+                        ActionUrl = Url.Action("Report", new { id = Model.Id })!,
+                        IdPrefix = "conversationReport",
+                        ButtonLabel = "Signaler la conversation",
+                        ConfirmTitle = "Signaler cette conversation ?",
+                        ConfirmText = "La conversation sera fermée et les messages de l'autre personne seront examinés par notre équipe."
+                    })" />
+                }
             </section>
 
             <section class="bg-[#0a0a0a] text-white rounded-3xl p-5 sm:p-6">

@@ -1,0 +1,240 @@
+@model EzzitMustapha_MVC.Models.ModerationReviewViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    ViewData["Title"] = "Examen d'un signalement";
+    ViewData["ActiveNav"] = "admin-moderation";
+
+    var reportStatus = ReportDisplay.Status(Model.Status);
+    var category = AlertDisplay.Category(Model.Category);
+    var urgency = AlertDisplay.Urgency(Model.Urgency);
+    var alertStatus = AlertDisplay.Status(Model.AlertStatus);
+}
+
+<div class="w-full space-y-6">
+    <a asp-action="Index" asp-route-closed="@(Model.IsOpen ? null : "true")" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i><span>Retour à la file</span>
+    </a>
+
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-[#0a0a0a]">@ReportDisplay.Reason(Model.Reason)</h1>
+            <p class="text-sm text-neutral-500 font-light mt-0.5">
+                @(Model.IsMessageReport ? "Conversation signalée" : "Alerte signalée") par @(Model.ReporterLabel.Length > 0 ? Model.ReporterLabel : "le propriétaire du véhicule") le @Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")
+            </p>
+        </div>
+        <span class="self-start sm:self-auto shrink-0 text-xs font-medium px-2.5 py-1 rounded-full border inline-flex items-center gap-1.5 @reportStatus.Classes">
+            <i data-lucide="@reportStatus.Icon" class="w-3.5 h-3.5"></i>@reportStatus.Label
+        </span>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ==================== CONTENU SIGNALÉ ==================== -->
+        <div class="lg:col-span-8 space-y-6">
+
+            @if (!string.IsNullOrEmpty(Model.Details))
+            {
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6">
+                    <h2 class="text-sm font-semibold text-[#0a0a0a] flex items-center gap-2"><i data-lucide="message-square-warning" class="w-4 h-4"></i>Précisions de la personne qui signale</h2>
+                    <p class="text-sm text-neutral-700 mt-2 whitespace-pre-line break-words">@Model.Details</p>
+                </section>
+            }
+
+            @if (!Model.AlertFound)
+            {
+                <section class="bg-white border border-neutral-200 rounded-3xl p-6 text-sm text-neutral-500 flex items-center gap-2">
+                    <i data-lucide="search-x" class="w-4 h-4"></i>Le contenu signalé est introuvable.
+                </section>
+            }
+            else
+            {
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-4" aria-labelledby="alertTitle">
+                    <div class="flex items-start gap-3">
+                        <span class="w-11 h-11 rounded-2xl bg-[#0a0a0a] text-white inline-flex items-center justify-center shrink-0">
+                            <i data-lucide="@category.Icon" class="w-5 h-5"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h2 id="alertTitle" class="text-base font-semibold text-[#0a0a0a]">@category.Label</h2>
+                            <p class="text-xs text-neutral-500">@Model.VehicleName · reçue le @Model.AlertCreatedAt.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")</p>
+                            <div class="flex flex-wrap gap-1.5 mt-2">
+                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border inline-flex items-center gap-1 @urgency.Classes"><i data-lucide="@urgency.Icon" class="w-3 h-3"></i>@urgency.Label</span>
+                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border inline-flex items-center gap-1 @alertStatus.Classes"><i data-lucide="@alertStatus.Icon" class="w-3 h-3"></i>@alertStatus.Label</span>
+                                @if (Model.AlertModeration == ModerationStatus.Flagged)
+                                {
+                                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border inline-flex items-center gap-1 bg-amber-50 text-amber-700 border-amber-200"><i data-lucide="sparkles" class="w-3 h-3"></i>Signalée par l'IA</span>
+                                }
+                                else if (Model.AlertModeration != ModerationStatus.Visible)
+                                {
+                                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border inline-flex items-center gap-1 bg-neutral-100 text-neutral-600 border-neutral-200"><i data-lucide="eye-off" class="w-3 h-3"></i>Masquée</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">Message envoyé</p>
+                        @if (string.IsNullOrWhiteSpace(Model.OriginalMessage))
+                        {
+                            <p class="text-sm text-neutral-400 italic">Aucun message, seulement la catégorie.</p>
+                        }
+                        else
+                        {
+                            <blockquote class="p-4 rounded-2xl bg-neutral-50 border border-neutral-200/80 text-sm text-neutral-800 whitespace-pre-line break-words">@Model.OriginalMessage</blockquote>
+                        }
+                    </div>
+
+                    @if (Model.AiModel != null && Model.AiProcessedMessage != Model.OriginalMessage)
+                    {
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2 inline-flex items-center gap-1.5"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i>Version reformulée (vue par le propriétaire)</p>
+                            <blockquote class="p-4 rounded-2xl bg-white border border-neutral-200/80 text-sm text-neutral-700 whitespace-pre-line break-words">@Model.AiProcessedMessage</blockquote>
+                        </div>
+                    }
+                </section>
+
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-4" aria-labelledby="convTitle">
+                    <h2 id="convTitle" class="text-base font-semibold text-[#0a0a0a] flex items-center gap-2"><i data-lucide="messages-square" class="w-4 h-4"></i>Conversation</h2>
+                    @if (Model.Messages.Count == 0)
+                    {
+                        <p class="text-sm text-neutral-500">Aucun message échangé après l'alerte.</p>
+                    }
+                    else
+                    {
+                        <ol class="space-y-3">
+                            @foreach (var m in Model.Messages)
+                            {
+                                <li class="flex @(m.FromScanner ? "justify-start" : "justify-end")">
+                                    <div class="max-w-[85%]">
+                                        <p class="text-[11px] text-neutral-400 mb-1 @(m.FromScanner ? "" : "text-end")">
+                                            @(m.FromScanner ? "Expéditeur de l'alerte" : "Propriétaire") · @m.SentAt.ToLocalTime().ToString("dd/MM HH:mm")
+                                            @if (m.Hidden) { <span>· masqué</span> }
+                                            @if (m.IsReported) { <span class="text-[#d92d20] font-medium">· signalé</span> }
+                                        </p>
+                                        <p class="px-4 py-2.5 rounded-2xl text-sm whitespace-pre-line break-words @(m.FromScanner ? "bg-neutral-100 text-[#0a0a0a]" : "bg-[#0a0a0a] text-white") @(m.Hidden ? "opacity-50" : "") @(m.IsReported ? "ring-2 ring-[#d92d20] ring-offset-2" : "")">@m.Content</p>
+                                    </div>
+                                </li>
+                            }
+                        </ol>
+                    }
+                </section>
+            }
+        </div>
+
+        <!-- ==================== EXPÉDITEUR + DÉCISION ==================== -->
+        <aside class="lg:col-span-4 space-y-6">
+
+            @if (Model.AlertFound)
+            {
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-4" aria-labelledby="senderTitle">
+                    <div>
+                        <h2 id="senderTitle" class="text-base font-semibold text-[#0a0a0a]">Expéditeur anonyme</h2>
+                        <p class="text-xs text-neutral-500 mt-0.5">Même navigateur et même connexion : aucune identité n'est connue.</p>
+                    </div>
+                    <dl class="grid grid-cols-2 gap-3 text-sm">
+                        <div class="p-3 rounded-2xl bg-neutral-50 border border-neutral-200/80">
+                            <dt class="text-xs text-neutral-500">Alertes envoyées</dt>
+                            <dd class="font-semibold">@Model.AlertCountFromSession</dd>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-neutral-50 border border-neutral-200/80">
+                            <dt class="text-xs text-neutral-500">Signalements reçus</dt>
+                            <dd class="font-semibold">@Model.AbuseReportCount</dd>
+                        </div>
+                    </dl>
+                    @if (Model.SessionBanned)
+                    {
+                        <p class="text-sm text-[#d92d20] flex items-center gap-2">
+                            <i data-lucide="ban" class="w-4 h-4"></i>Bloqué@(Model.BannedUntil.HasValue ? $" jusqu'au {Model.BannedUntil.Value.ToLocalTime():dd/MM/yyyy}" : "")
+                        </p>
+                    }
+
+                    @if (Model.RecentAlertsFromSession.Count > 0)
+                    {
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">Dernières alertes</p>
+                            <ul class="space-y-2 text-sm">
+                                @foreach (var a in Model.RecentAlertsFromSession)
+                                {
+                                    var aStatus = AlertDisplay.Status(a.Status);
+                                    <li class="flex items-start justify-between gap-2 @(a.IsThisAlert ? "font-medium" : "")">
+                                        <span class="min-w-0">
+                                            @AlertDisplay.Category(a.Category).Label
+                                            <span class="block text-xs text-neutral-500 font-light">@a.VehicleName · @a.CreatedAt.ToLocalTime().ToString("dd/MM HH:mm")@(a.IsThisAlert ? " · celle-ci" : "")</span>
+                                        </span>
+                                        <span class="shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full border inline-flex items-center gap-1 @aStatus.Classes"><i data-lucide="@aStatus.Icon" class="w-3 h-3"></i>@aStatus.Label</span>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </section>
+            }
+
+            @if (Model.IsOpen)
+            {
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-5" aria-labelledby="decisionTitle">
+                    <h2 id="decisionTitle" class="text-base font-semibold text-[#0a0a0a]">Décision</h2>
+
+                    <!-- Confirmer l'abus -->
+                    <form asp-action="Confirm" asp-route-id="@Model.Id" method="post" class="space-y-3"
+                          data-confirm="@(Model.IsMessageReport ? "Les messages de la personne signalée seront masqués et la conversation fermée." : "L'alerte sera masquée chez le propriétaire.") La personne qui a signalé recevra une notification neutre si elle a un compte."
+                          data-confirm-title="Confirmer l'abus ?"
+                          data-confirm-ok="Oui, confirmer"
+                          data-confirm-tone="danger">
+                        <div>
+                            <label for="confirmComment" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Commentaire interne (facultatif)</label>
+                            <textarea id="confirmComment" name="comment" rows="2" maxlength="500"
+                                      class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0a0a0a]/10 focus:border-[#0a0a0a] transition"
+                                      placeholder="Visible de l'équipe seulement"></textarea>
+                        </div>
+                        @if (Model.AlertFound && Model.CanBan)
+                        {
+                            <label class="flex items-start gap-2.5 text-sm cursor-pointer">
+                                <input type="checkbox" name="banSession" value="true" class="mt-0.5 accent-[#d92d20]" />
+                                <span>Bloquer l'expéditeur 30 jours <span class="block text-xs text-neutral-500 font-light">Il ne pourra plus envoyer d'alerte depuis ce navigateur.</span></span>
+                            </label>
+                        }
+                        <button type="submit"
+                                class="w-full px-4 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition bg-[#d92d20] text-white hover:bg-[#b42318]">
+                            <i data-lucide="shield-alert" class="w-4 h-4"></i>Confirmer l'abus
+                        </button>
+                    </form>
+
+                    <div class="flex items-center gap-3 text-xs text-neutral-400" aria-hidden="true">
+                        <span class="flex-1 h-px bg-neutral-200"></span>ou<span class="flex-1 h-px bg-neutral-200"></span>
+                    </div>
+
+                    <!-- Classer sans suite -->
+                    <form asp-action="Dismiss" asp-route-id="@Model.Id" method="post" class="space-y-3"
+                          data-confirm="Aucune mesure ne sera prise. La personne qui a signalé recevra une notification neutre si elle a un compte."
+                          data-confirm-title="Classer sans suite ?"
+                          data-confirm-ok="Classer sans suite"
+                          data-confirm-tone="neutral">
+                        <label for="dismissComment" class="sr-only">Commentaire interne (facultatif)</label>
+                        <textarea id="dismissComment" name="comment" rows="2" maxlength="500"
+                                  class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0a0a0a]/10 focus:border-[#0a0a0a] transition"
+                                  placeholder="Commentaire interne (facultatif)"></textarea>
+                        <button type="submit"
+                                class="w-full px-4 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-100">
+                            <i data-lucide="circle-slash" class="w-4 h-4"></i>Classer sans suite
+                        </button>
+                    </form>
+                </section>
+            }
+            else
+            {
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-2 text-sm">
+                    <h2 class="text-base font-semibold text-[#0a0a0a]">Décision</h2>
+                    <p class="flex items-center gap-2"><i data-lucide="@reportStatus.Icon" class="w-4 h-4"></i>@reportStatus.Label</p>
+                    <p class="text-neutral-500">
+                        @(Model.ReviewedAt.HasValue ? $"Le {Model.ReviewedAt.Value.ToLocalTime():dd/MM/yyyy à HH:mm}" : "")
+                        @(Model.ReviewerName != null ? $"par {Model.ReviewerName}" : "")
+                    </p>
+                    @if (!string.IsNullOrEmpty(Model.DecisionComment))
+                    {
+                        <p class="p-3 rounded-2xl bg-neutral-50 border border-neutral-200/80 text-neutral-700 whitespace-pre-line break-words">@Model.DecisionComment</p>
+                    }
+                </section>
+            }
+        </aside>
+    </div>
+</div>

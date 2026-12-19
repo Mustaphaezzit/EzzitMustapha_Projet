@@ -37,15 +37,16 @@ namespace EzzitMustapha_MVC.Controllers
             var all = _conversations.ForParticipant(me)
                 .Where(c => c.Alert!.Vehicle.OwnerId != me || c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible));
 
-            var unread = all.Where(c => c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible
-                && (m.SenderUserId == null || m.SenderUserId != me)
-                && m.Id > (c.Participants.Where(p => p.UserId == me).Select(p => p.LastReadMessageId).FirstOrDefault() ?? 0)));
+            var unreadMessages = _conversations.UnreadMessagesFor(me);
+            var unread = all.Where(c => unreadMessages.Any(m => m.ConversationId == c.Id));
 
             var open = all.Where(c => !c.IsClosed && (c.ExpiresAt == null || c.ExpiresAt > now)
                 && c.Alert!.Status != AlertStatus.Spam && c.Alert.Status != AlertStatus.Blocked);
 
-            filter = filter is "unread" or "open" ? filter : "all";
-            var query = filter switch { "unread" => unread, "open" => open, _ => all };
+            var query = all;
+            if (filter == "unread") query = unread;
+            else if (filter == "open") query = open;
+            else filter = "all";
 
             int totalCount = query.Count();
             int totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
@@ -75,12 +76,11 @@ namespace EzzitMustapha_MVC.Controllers
                         .Where(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible)
                         .OrderByDescending(m => m.Id)
                         .Select(m => new { m.Content, m.SenderUserId })
-                        .FirstOrDefault(),
-                    Unread = c.Messages.Count(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible
-                        && (m.SenderUserId == null || m.SenderUserId != me)
-                        && m.Id > (c.Participants.Where(p => p.UserId == me).Select(p => p.LastReadMessageId).FirstOrDefault() ?? 0))
+                        .FirstOrDefault()
                 })
                 .ToList();
+
+            var unreadByConversation = _conversations.UnreadByConversation(me, rows.Select(r => r.Id).ToList());
 
             var items = rows.Select(r =>
             {
@@ -96,10 +96,10 @@ namespace EzzitMustapha_MVC.Controllers
                     VehicleName = $"{r.Brand} {r.Model}",
                     CategoryLabel = category.Label,
                     CategoryIcon = category.Icon,
-                    Preview = preview.Length > 90 ? preview[..90] + "…" : preview,
+                    Preview = preview.Length > 90 ? preview.Substring(0, 90) + "…" : preview,
                     PreviewMine = r.Last is not null && r.Last.SenderUserId == me,
                     LastActivity = r.Activity,
-                    Unread = r.Unread,
+                    Unread = unreadByConversation.GetValueOrDefault(r.Id),
                     IsOpen = !r.IsClosed && (r.ExpiresAt is null || r.ExpiresAt > now)
                              && r.AlertStatus != AlertStatus.Spam && r.AlertStatus != AlertStatus.Blocked
                 };
@@ -201,6 +201,26 @@ namespace EzzitMustapha_MVC.Controllers
                 _conversations.Close(conversation);
                 this.ToastSuccess("Conversation fermée. Plus aucun message ne peut être envoyé.");
             }
+
+            return RedirectToAction(nameof(Conversation), new { id });
+        }
+
+        // Signaler la conversation (étape 10b) : propriétaire ou scanner inscrit. Examinée par l'équipe, fermée tout de suite.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Report(int id, ReportReason? reason, string? details)
+        {
+            var user = GetCurrentUser();
+            if (user is null) return RedirectToAction("Index", "Auth");
+
+            var conversation = _conversations.ForParticipant(user.Id).FirstOrDefault(c => c.Id == id);
+            if (conversation is null) return NotFound();
+
+            var error = _conversations.Report(conversation, user.Id, reason, details);
+            if (error != null)
+                this.ToastError(error);
+            else
+                this.ToastSuccess("Merci, la conversation est fermée et notre équipe va l'examiner.");
 
             return RedirectToAction(nameof(Conversation), new { id });
         }

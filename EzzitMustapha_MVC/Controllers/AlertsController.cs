@@ -25,12 +25,13 @@ namespace EzzitMustapha_MVC.Controllers
             _conversations = conversations;
         }
 
-        // Alertes visibles du propriétaire (véhicule non supprimé, alerte non masquée par la modération)
+        // Alertes visibles du propriétaire (véhicule non supprimé, alerte non masquée par la modération).
+        // « Flagged » (signalée par l'IA) reste visible : le propriétaire lit la version reformulée.
         private IQueryable<VehicleAlert> OwnerAlerts(int userId) =>
             _myDb.VehicleAlerts.Where(a => a.Vehicle.OwnerId == userId
                                            && !a.Vehicle.IsDeleted
                                            && !a.IsDeleted
-                                           && a.ModerationStatus == ModerationStatus.Visible);
+                                           && (a.ModerationStatus == ModerationStatus.Visible || a.ModerationStatus == ModerationStatus.Flagged));
 
         // ==================== LISTE ====================
 
@@ -62,7 +63,7 @@ namespace EzzitMustapha_MVC.Controllers
 
             // À traiter d'abord, puis Critique → Faible, puis les plus récentes
             var items = query
-                .OrderBy(a => a.Status == AlertStatus.New || a.Status == AlertStatus.Seen || a.Status == AlertStatus.Acknowledged ? 0 : 1)
+                .OrderBy(a => Unprocessed.Contains(a.Status) ? 0 : 1)
                 .ThenByDescending(a => a.Urgency)
                 .ThenByDescending(a => a.CreatedAt)
                 .Skip((page - 1) * PageSize)
@@ -75,14 +76,17 @@ namespace EzzitMustapha_MVC.Controllers
                     Urgency = a.Urgency,
                     Status = a.Status,
                     MessagePreview = a.AiProcessedMessage.Length > 90 ? a.AiProcessedMessage.Substring(0, 90) + "…" : a.AiProcessedMessage,
-                    CreatedAt = a.CreatedAt,
-                    UnreadMessages = _myDb.Conversations
-                        .Where(c => c.AlertId == a.Id && !c.IsDeleted)
-                        .SelectMany(c => c.Messages.Where(m => m.SenderScannerSessionId != null && !m.IsDeleted
-                            && m.Id > (c.Participants.Where(p => p.UserId == user.Id).Select(p => p.LastReadMessageId).FirstOrDefault() ?? 0)))
-                        .Count()
+                    CreatedAt = a.CreatedAt
                 })
                 .ToList();
+
+            // Badge « N nouveau(x) message(s) » de chaque alerte de la page
+            var alertIds = items.Select(i => i.Id).ToList();
+            var unreadByAlert = _conversations.UnreadByAlert(user.Id, alertIds);
+            foreach (var item in items)
+            {
+                item.UnreadMessages = unreadByAlert.GetValueOrDefault(item.Id);
+            }
 
             var viewModel = new AlertListViewModel
             {
@@ -126,17 +130,8 @@ namespace EzzitMustapha_MVC.Controllers
             }
 
             // L'alerte est lue : ses notifications (cloche) le sont aussi
-            var unreadNotifications = _myDb.Notifications
-                .Where(n => n.UserId == user.Id && !n.IsRead && !n.IsDeleted
-                            && n.ReferenceType == "Alert" && n.ReferenceId == alert.Id)
-                .ToList();
-            if (unreadNotifications.Count > 0)
+            if (NotificationHelper.MarkReadFor(_myDb, user.Id, NotificationReference.Alert, alert.Id))
             {
-                foreach (var n in unreadNotifications)
-                {
-                    n.IsRead = true;
-                    n.ReadAt = DateTime.UtcNow;
-                }
                 _myDb.SaveChanges();
             }
 
@@ -186,13 +181,11 @@ namespace EzzitMustapha_MVC.Controllers
             if (alert is null) return NotFound();
 
             // Transitions autorisées (vers l'avant seulement) : Vue → Prise en compte → Résolue, ou Vue → Résolue
-            bool allowed = (alert.Status, status) switch
-            {
-                (AlertStatus.Seen, AlertStatus.Acknowledged) => true,
-                (AlertStatus.Seen, AlertStatus.Resolved) => true,
-                (AlertStatus.Acknowledged, AlertStatus.Resolved) => true,
-                _ => false
-            };
+            bool allowed = false;
+            if (alert.Status == AlertStatus.Seen && (status == AlertStatus.Acknowledged || status == AlertStatus.Resolved))
+                allowed = true;
+            if (alert.Status == AlertStatus.Acknowledged && status == AlertStatus.Resolved)
+                allowed = true;
 
             if (!allowed)
             {
@@ -213,7 +206,7 @@ namespace EzzitMustapha_MVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult ReportAbuse(int id)
+        public IActionResult ReportAbuse(int id, ReportReason? reason, string? details)
         {
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
@@ -226,6 +219,30 @@ namespace EzzitMustapha_MVC.Controllers
                 this.ToastError("Cette alerte ne peut plus être signalée.");
                 return RedirectToAction("Details", new { id });
             }
+
+            if (reason == null || !ReportDisplay.Reasons.Contains(reason.Value))
+            {
+                this.ToastError("Choisissez le motif du signalement.");
+                return RedirectToAction("Details", new { id });
+            }
+
+            details = (details ?? "").Trim();
+            if (details.Length > ReportDisplay.MaxDetailsLength)
+            {
+                this.ToastError($"Le détail ne doit pas dépasser {ReportDisplay.MaxDetailsLength} caractères.");
+                return RedirectToAction("Details", new { id });
+            }
+
+            // Signalement examiné ensuite par l'équipe (file de modération, étape 10)
+            _myDb.Reports.Add(new Report
+            {
+                ReporterUserId = user.Id,
+                TargetType = ReportTargetType.Alert,
+                TargetId = alert.Id,
+                Reason = reason.Value,
+                Details = details.Length > 0 ? details : null,
+                Status = ReportStatus.Open
+            });
 
             alert.Status = AlertStatus.Spam;
             alert.UpdatedAt = DateTime.UtcNow;
@@ -261,7 +278,7 @@ namespace EzzitMustapha_MVC.Controllers
 
             _myDb.SaveChanges();
 
-            this.ToastSuccess("Merci, l'alerte a été signalée comme abus. Les abus répétés sont bloqués automatiquement.");
+            this.ToastSuccess("Merci, l'alerte a été signalée. Notre équipe va l'examiner ; les abus répétés sont bloqués automatiquement.");
             return RedirectToAction("Index");
         }
 
@@ -315,6 +332,31 @@ namespace EzzitMustapha_MVC.Controllers
             }
 
             return RedirectToAction("Details", new { id });
+        }
+
+        // Signaler la conversation (étape 10b) : examinée ensuite par l'équipe, fermée tout de suite
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult ReportConversation(int id, ReportReason? reason, string? details)
+        {
+            var user = GetCurrentUser();
+            if (user is null) return RedirectToAction("Index", "Auth");
+
+            var alert = OwnerAlerts(user.Id).FirstOrDefault(a => a.Id == id);
+            if (alert is null) return NotFound();
+
+            var conversation = FindConversation(alert.Id);
+            if (conversation is null) return NotFound();
+
+            var error = _conversations.Report(conversation, user.Id, reason, details);
+            if (error != null)
+            {
+                this.ToastError(error);
+                return Redirect(Url.Action("Details", new { id }) + "#conversation");
+            }
+
+            this.ToastSuccess("Merci, la conversation est fermée et notre équipe va l'examiner.");
+            return Redirect(Url.Action("Details", new { id }) + "#conversation");
         }
 
         // Polling de la page Details (toutes les 10 s) : nouveaux messages après {after}

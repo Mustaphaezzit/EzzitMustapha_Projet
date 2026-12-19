@@ -43,10 +43,9 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddScoped<EzzitMustapha_MVC.Services.EmailService>();
-builder.Services.AddScoped<EzzitMustapha_MVC.Services.OtpService>();
 builder.Services.AddSingleton<EzzitMustapha_MVC.Services.DocumentStorage>();
 
-// Scan public : compteurs anti-abus en mémoire + hachage des IP (sel dans .env : Scan__IpHashSalt)
+// Scan public : compteurs anti-abus en mémoire + hachage des IP (sel : "Scan:IpHashSalt" dans appsettings.json, ou Scan__IpHashSalt dans .env)
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<EzzitMustapha_MVC.Services.ScanProtectionService>();
 
@@ -57,6 +56,12 @@ builder.Services.AddScoped<EzzitMustapha_MVC.Services.AlertNotificationService>(
 builder.Services.AddSignalR();
 builder.Services.AddScoped<EzzitMustapha_MVC.Services.NotificationPushService>();
 builder.Services.AddScoped<EzzitMustapha_MVC.Services.ConversationService>();
+
+// Reformulation des alertes par l'IA (OpenRouter:ApiKey et OpenRouter:Model dans appsettings.json).
+// Délai court : au-delà, l'alerte part avec le texte nettoyé (elle n'est jamais bloquée par l'IA).
+builder.Services.AddHttpClient(EzzitMustapha_MVC.Services.AlertRewriteService.HttpClientName,
+    client => client.Timeout = TimeSpan.FromSeconds(5));
+builder.Services.AddScoped<EzzitMustapha_MVC.Services.AlertRewriteService>();
 
 var app = builder.Build();
 

@@ -35,7 +35,7 @@ namespace EzzitMustapha_MVC.Services
                 && c.Participants.Any(p => p.UserId == userId)
                 && c.Alert != null
                 && !c.Alert.IsDeleted
-                && c.Alert.ModerationStatus == ModerationStatus.Visible
+                && (c.Alert.ModerationStatus == ModerationStatus.Visible || c.Alert.ModerationStatus == ModerationStatus.Flagged)
                 && !c.Alert.Vehicle.IsDeleted);
 
         public static bool IsOpen(Conversation c, AlertStatus alertStatus) =>
@@ -55,18 +55,11 @@ namespace EzzitMustapha_MVC.Services
                             && m.ModerationStatus == ModerationStatus.Visible && m.Id > afterId)
                 .OrderBy(m => m.Id)
                 .Take(200)
-                .Select(m => new
-                {
-                    m.Id,
-                    Mine = viewerUserId != null ? m.SenderUserId == viewerUserId : m.SenderUserId == null,
-                    m.Content,
-                    m.SentAt
-                })
-                .AsEnumerable()
                 .Select(m => new ChatMessageItem
                 {
                     Id = m.Id,
-                    Mine = m.Mine,
+                    // Scanner anonyme (viewerUserId null) : ses messages sont ceux sans SenderUserId
+                    Mine = m.SenderUserId == viewerUserId,
                     Content = m.Content,
                     Time = m.SentAt.ToLocalTime().ToString("dd/MM HH:mm")
                 })
@@ -98,34 +91,55 @@ namespace EzzitMustapha_MVC.Services
                 }
             }
 
-            var notifications = _myDb.Notifications
-                .Where(n => n.UserId == userId && !n.IsRead && !n.IsDeleted
-                            && n.ReferenceType == "Conversation" && n.ReferenceId == conversationId)
-                .ToList();
-            foreach (var n in notifications)
+            if (NotificationHelper.MarkReadFor(_myDb, userId, NotificationReference.Conversation, conversationId))
             {
-                n.IsRead = true;
-                n.ReadAt = DateTime.UtcNow;
                 changed = true;
             }
 
             if (changed) _myDb.SaveChanges();
         }
 
+        // Messages visibles reçus par userId (envoyés par quelqu'un d'autre) et plus récents que son dernier message lu
+        public IQueryable<Message> UnreadMessagesFor(int userId)
+        {
+            return _myDb.Messages.Where(m => !m.IsDeleted
+                && m.ModerationStatus == ModerationStatus.Visible
+                && m.SenderUserId != userId
+                && m.Conversation.Participants.Any(p => p.UserId == userId && m.Id > (p.LastReadMessageId ?? 0)));
+        }
+
         // Messages reçus non lus, toutes conversations confondues (icône Messages)
-        public int UnreadCount(int userId) =>
-            _myDb.ConversationParticipants
-                .Where(p => p.UserId == userId
-                            && !p.Conversation.IsDeleted
-                            && p.Conversation.Alert != null
-                            && !p.Conversation.Alert.IsDeleted
-                            && p.Conversation.Alert.ModerationStatus == ModerationStatus.Visible
-                            && p.Conversation.Alert.Status != AlertStatus.Spam
-                            && !p.Conversation.Alert.Vehicle.IsDeleted)
-                .Sum(p => p.Conversation.Messages.Count(m => !m.IsDeleted
-                                                             && m.ModerationStatus == ModerationStatus.Visible
-                                                             && (m.SenderUserId == null || m.SenderUserId != userId)
-                                                             && m.Id > (p.LastReadMessageId ?? 0)));
+        public int UnreadCount(int userId)
+        {
+            return UnreadMessagesFor(userId).Count(m => !m.Conversation.IsDeleted
+                && m.Conversation.Alert != null
+                && !m.Conversation.Alert.IsDeleted
+                && (m.Conversation.Alert.ModerationStatus == ModerationStatus.Visible || m.Conversation.Alert.ModerationStatus == ModerationStatus.Flagged)
+                && m.Conversation.Alert.Status != AlertStatus.Spam
+                && !m.Conversation.Alert.Vehicle.IsDeleted);
+        }
+
+        // Nombre de messages non lus par conversation (clé = id de la conversation)
+        public Dictionary<int, int> UnreadByConversation(int userId, List<int> conversationIds)
+        {
+            return UnreadMessagesFor(userId)
+                .Where(m => conversationIds.Contains(m.ConversationId))
+                .GroupBy(m => m.ConversationId)
+                .Select(g => new { ConversationId = g.Key, Count = g.Count() })
+                .ToDictionary(x => x.ConversationId, x => x.Count);
+        }
+
+        // Nombre de messages non lus par alerte (clé = id de l'alerte)
+        public Dictionary<int, int> UnreadByAlert(int userId, List<int> alertIds)
+        {
+            return UnreadMessagesFor(userId)
+                .Where(m => !m.Conversation.IsDeleted
+                            && m.Conversation.AlertId != null
+                            && alertIds.Contains(m.Conversation.AlertId.Value))
+                .GroupBy(m => m.Conversation.AlertId ?? 0)   // jamais 0 : les AlertId null sont exclus juste au-dessus
+                .Select(g => new { AlertId = g.Key, Count = g.Count() })
+                .ToDictionary(x => x.AlertId, x => x.Count);
+        }
 
         // ==================== ÉCRITURE ====================
 
@@ -143,10 +157,9 @@ namespace EzzitMustapha_MVC.Services
                 return "Écrivez un message.";
 
             var since = DateTime.UtcNow - RateWindow;
-            int recent = senderUserId is int uid
-                ? _myDb.Messages.Count(m => m.ConversationId == c.Id && m.SenderUserId == uid && m.SentAt > since)
-                : _myDb.Messages.Count(m => m.ConversationId == c.Id && m.SenderUserId == null && m.SentAt > since);
-            int max = senderUserId is null ? MaxAnonymousMessagesPerWindow : MaxUserMessagesPerWindow;
+            // senderUserId null = scanner anonyme : on compte alors les messages sans SenderUserId
+            int recent = _myDb.Messages.Count(m => m.ConversationId == c.Id && m.SenderUserId == senderUserId && m.SentAt > since);
+            int max = senderUserId == null ? MaxAnonymousMessagesPerWindow : MaxUserMessagesPerWindow;
             if (recent >= max)
                 return "Vous avez envoyé plusieurs messages d'affilée. Attendez quelques minutes avant d'écrire à nouveau.";
 
@@ -165,6 +178,59 @@ namespace EzzitMustapha_MVC.Services
             _logger.LogInformation("Message {MessageId} dans la conversation {ConversationId}", message.Id, c.Id);
 
             NotifyRecipients(c, senderUserId);
+            return null;
+        }
+
+        // Signalement d'une conversation par l'un des participants (étape 10b).
+        // reporterUserId : utilisateur inscrit qui signale ; null = scanner anonyme (/c/).
+        // Cible : le dernier message visible de l'AUTRE personne. La conversation est fermée tout de suite pour protéger
+        // la personne qui signale ; l'équipe décide ensuite dans la file de modération.
+        // Renvoie un message d'erreur, ou null si le signalement est enregistré.
+        public string? Report(Conversation c, int? reporterUserId, ReportReason? reason, string? details)
+        {
+            if (reason == null || !ReportDisplay.Reasons.Contains(reason.Value))
+                return "Choisissez le motif du signalement.";
+
+            details = (details ?? "").Trim();
+            if (details.Length > ReportDisplay.MaxDetailsLength)
+                return $"Les précisions ne doivent pas dépasser {ReportDisplay.MaxDetailsLength} caractères.";
+
+            // Dernier message de l'autre personne (scanner anonyme : reporterUserId null => messages avec un SenderUserId)
+            int? lastOtherMessageId = _myDb.Messages
+                .Where(m => m.ConversationId == c.Id
+                            && !m.IsDeleted
+                            && m.ModerationStatus == ModerationStatus.Visible
+                            && m.SenderUserId != reporterUserId)
+                .OrderByDescending(m => m.Id)
+                .Select(m => (int?)m.Id)
+                .FirstOrDefault();
+
+            if (lastOtherMessageId == null)
+                return "L'autre personne n'a encore envoyé aucun message : il n'y a rien à signaler.";
+
+            // Une seule fois par personne et par conversation
+            var messageIds = _myDb.Messages.Where(m => m.ConversationId == c.Id).Select(m => m.Id);
+            bool alreadyReported = _myDb.Reports.Any(r => r.TargetType == ReportTargetType.Message
+                                                          && r.ReporterUserId == reporterUserId
+                                                          && messageIds.Contains(r.TargetId));
+            if (alreadyReported)
+                return "Vous avez déjà signalé cette conversation : notre équipe l'examine.";
+
+            _myDb.Reports.Add(new Report
+            {
+                ReporterUserId = reporterUserId,
+                TargetType = ReportTargetType.Message,
+                TargetId = lastOtherMessageId.Value,
+                Reason = reason.Value,
+                Details = details.Length > 0 ? details : null,
+                Status = ReportStatus.Open
+            });
+
+            c.IsClosed = true;
+            c.UpdatedAt = DateTime.UtcNow;
+            _myDb.SaveChanges();
+
+            _logger.LogInformation("Conversation {ConversationId} signalée", c.Id);
             return null;
         }
 
@@ -197,7 +263,7 @@ namespace EzzitMustapha_MVC.Services
                 {
                     bool alreadyUnread = _myDb.Notifications.Any(n => n.UserId == userId
                         && n.Type == NotificationType.NewMessage
-                        && n.ReferenceType == "Conversation" && n.ReferenceId == c.Id
+                        && n.ReferenceType == NotificationReference.Conversation && n.ReferenceId == c.Id
                         && !n.IsRead && !n.IsDeleted);
 
                     if (!alreadyUnread)
@@ -212,7 +278,7 @@ namespace EzzitMustapha_MVC.Services
                             Body = isOwner
                                 ? $"La personne qui vous a alerté (« {category} », {info.Brand} {info.Model}) vous a écrit."
                                 : $"Le conducteur de la {info.Brand} {info.Model} vous a répondu.",
-                            ReferenceType = "Conversation",
+                            ReferenceType = NotificationReference.Conversation,
                             ReferenceId = c.Id
                         });
                         _myDb.SaveChanges();

@@ -19,6 +19,7 @@ namespace EzzitMustapha_MVC.Data
         public DbSet<Conversation> Conversations { get; set; }
         public DbSet<ConversationParticipant> ConversationParticipants { get; set; }
         public DbSet<Message> Messages { get; set; }
+        public DbSet<Report> Reports { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -58,6 +59,17 @@ namespace EzzitMustapha_MVC.Data
                     .IsUnique()
                     .HasFilter("[AccessTokenHash] IS NOT NULL");
                 e.HasIndex(c => c.AlertId);
+            });
+
+            modelBuilder.Entity<Report>(e =>
+            {
+                // Deux liens vers User : la personne qui signale et le membre de l'équipe qui décide
+                e.HasOne(r => r.ReporterUser).WithMany().HasForeignKey(r => r.ReporterUserId);
+                e.HasOne(r => r.ReviewedByUser).WithMany().HasForeignKey(r => r.ReviewedByUserId);
+
+                e.Property(r => r.TargetType).HasConversion<string>().HasMaxLength(20);
+                e.Property(r => r.Reason).HasConversion<string>().HasMaxLength(20);
+                e.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
             });
 
             // Aucune suppression en cascade : SQL Server refuse les chemins de cascade multiples

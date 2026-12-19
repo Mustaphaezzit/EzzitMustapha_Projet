@@ -59,8 +59,8 @@
         }
         else
         {
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
+            <div class="relative overflow-x-auto">
+                <table class="w-full min-w-[640px] text-sm">
                     <thead class="bg-neutral-50 text-xs text-neutral-500 uppercase tracking-wide">
                         <tr>
                             <th scope="col" class="text-start font-semibold px-5 py-3">Véhicule</th>
@@ -109,7 +109,7 @@
     <!-- ==================== PAGINATION ==================== -->
     @if (Model.TotalPages > 1)
     {
-        <nav class="flex items-center justify-between gap-3 text-sm" aria-label="Pagination">
+        <nav class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm" aria-label="Pagination">
             <span class="text-neutral-500">Page @Model.Page sur @Model.TotalPages · @Model.TotalCount véhicule(s)</span>
             <div class="flex gap-2">
                 @if (Model.Page > 1)

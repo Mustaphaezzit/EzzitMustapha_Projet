@@ -79,6 +79,27 @@ namespace EzzitMustapha_MVC.Controllers
             return Redirect(Url.Action(nameof(Index), new { token }) + "#fil");
         }
 
+        // ==================== SIGNALER LA CONVERSATION (étape 10b) ====================
+
+        // Le scanner anonyme signale les messages du conducteur. La conversation est fermée tout de suite ;
+        // la page de confirmation ne dit rien sur le conducteur.
+        [HttpPost("{token}/report")]
+        [ValidateAntiForgeryToken]
+        public IActionResult Report(string token, ReportReason? reason, string? details)
+        {
+            var conversation = FindOpen(token);
+            if (conversation is null) return Ended();
+
+            var error = _conversations.Report(conversation, null, reason, details);
+            if (error != null)
+            {
+                TempData["Error"] = error;
+                return Redirect(Url.Action(nameof(Index), new { token }) + "#signaler");
+            }
+
+            return View("Reported");
+        }
+
         // ==================== POLLING (toutes les 10 s) ====================
 
         [HttpGet("{token}/messages")]
@@ -109,7 +130,7 @@ namespace EzzitMustapha_MVC.Controllers
                 && c.ExpiresAt > now
                 && c.Alert != null
                 && !c.Alert.IsDeleted
-                && c.Alert.ModerationStatus == ModerationStatus.Visible
+                && (c.Alert.ModerationStatus == ModerationStatus.Visible || c.Alert.ModerationStatus == ModerationStatus.Flagged)
                 && c.Alert.Status != AlertStatus.Spam
                 && c.Alert.Status != AlertStatus.Blocked
                 && !c.Alert.Vehicle.IsDeleted);

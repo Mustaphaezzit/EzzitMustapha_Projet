@@ -45,7 +45,7 @@ namespace EzzitMustapha_MVC.Controllers
 
             var visibleAlerts = _myDb.VehicleAlerts.Where(a => a.Vehicle.OwnerId == user.Id
                                                                && !a.Vehicle.IsDeleted && !a.IsDeleted
-                                                               && a.ModerationStatus == ModerationStatus.Visible);
+                                                               && (a.ModerationStatus == ModerationStatus.Visible || a.ModerationStatus == ModerationStatus.Flagged));
             viewModel.NewAlertCount = visibleAlerts.Count(a => a.Status == AlertStatus.New);
             viewModel.UnprocessedAlertCount = visibleAlerts.Count(a => a.Status == AlertStatus.New
                                                                        || a.Status == AlertStatus.Seen

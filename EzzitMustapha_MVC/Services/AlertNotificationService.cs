@@ -70,7 +70,7 @@ namespace EzzitMustapha_MVC.Services
                     Channel = NotificationChannel.InApp,
                     Title = $"Nouvelle alerte : {category}",
                     Body = $"Urgence {urgency.ToLowerInvariant()} sur votre {vehicleName}. Ouvrez l'alerte pour lire le message.",
-                    ReferenceType = "Alert",
+                    ReferenceType = NotificationReference.Alert,
                     ReferenceId = data.Id
                 };
                 _myDb.Notifications.Add(notification);

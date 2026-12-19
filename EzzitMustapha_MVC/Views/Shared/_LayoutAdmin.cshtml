@@ -1,5 +1,10 @@
-﻿@{
+﻿@using EzzitMustapha_MVC.Entities.Enums
+@inject EzzitMustapha_MVC.Data.MyDbContext LayoutDb
+@{
     var activeNav = ViewData["ActiveNav"] as string ?? "";
+
+    // Badge du menu « Modération » : signalements qui attendent une décision
+    int openReportCount = LayoutDb.Reports.Count(r => !r.IsDeleted && r.Status == ReportStatus.Open);
     var pageTitle = ViewData["Title"] as string ?? "Administration";
     var fullName = User.Identity?.Name ?? "";
     var initial = fullName.Trim().Length > 0 ? char.ToUpperInvariant(fullName.Trim()[0]).ToString() : "?";
@@ -11,7 +16,7 @@
     {
         (Key: "admin-dashboard",  Controller: "AdminDashboard", Action: "Index", Icon: "layout-dashboard", Label: "Tableau de bord",     Soon: false, AdminOnly: false),
         (Key: "admin-vehicles",   Controller: "AdminVehicles",  Action: "Index", Icon: "file-check",       Label: "Véhicules à valider", Soon: false, AdminOnly: false),
-        (Key: "admin-moderation", Controller: "",               Action: "",      Icon: "shield-alert",     Label: "Modération",          Soon: true,  AdminOnly: false),
+        (Key: "admin-moderation", Controller: "AdminModeration", Action: "Index", Icon: "shield-alert",    Label: "Modération",          Soon: false, AdminOnly: false),
         (Key: "admin-users",      Controller: "",               Action: "",      Icon: "users",            Label: "Utilisateurs",        Soon: true,  AdminOnly: true)
     }.Where(i => !i.AdminOnly || isAdmin).ToArray();
 
@@ -20,7 +25,7 @@
         : "text-neutral-600 hover:text-[#0a0a0a] hover:bg-neutral-100";
 }
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" style="scrollbar-gutter: stable;">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -122,9 +127,14 @@
                         {
                             <a asp-controller="@item.Controller" asp-action="@item.Action"
                                aria-current="@(item.Key == activeNav ? "page" : null)"
-                               class="px-3.5 py-2.5 rounded-xl inline-flex items-center gap-3 transition @NavClass(item.Key)">
+                               class="px-3.5 py-2.5 rounded-xl flex items-center gap-3 transition @NavClass(item.Key)">
                                 <i data-lucide="@item.Icon" class="w-4 h-4"></i>
                                 <span>@item.Label</span>
+                                @if (item.Key == "admin-moderation" && openReportCount > 0)
+                                {
+                                    <span class="ms-auto min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center @(item.Key == activeNav ? "bg-white text-[#0a0a0a]" : "bg-[#d92d20] text-white")"
+                                          aria-label="@openReportCount signalement(s) à examiner">@(openReportCount > 99 ? "99+" : openReportCount.ToString())</span>
+                                }
                             </a>
                         }
                     }
@@ -154,17 +164,17 @@
     <div class="lg:ps-64 min-h-screen flex flex-col">
 
         <!-- NAVBAR SUPÉRIEURE (DESKTOP + MOBILE) -->
-        <header class="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-neutral-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <header class="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-neutral-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
 
             <!-- Gauche : Bouton burger (mobile) + Titre de la page (desktop) -->
-            <div class="flex items-center gap-3 min-w-0">
+            <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button type="button" id="openSidebarBtn" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="adminSidebar"
                         class="lg:hidden p-2 -ms-2 rounded-xl text-neutral-700 hover:bg-neutral-100 transition">
                     <i data-lucide="menu" class="w-5 h-5"></i>
                 </button>
 
-                <a asp-controller="AdminDashboard" asp-action="Index" class="lg:hidden shrink-0" aria-label="Nbehni — Administration">
-                    <img src="~/images/logo/logo.svg" alt="Nbehni" class="h-7 w-auto object-contain" asp-append-version="true" />
+                <a asp-controller="AdminDashboard" asp-action="Index" class="lg:hidden min-w-0" aria-label="Nbehni — Administration">
+                    <img src="~/images/logo/logo.svg" alt="Nbehni" class="h-7 w-auto max-w-full object-contain object-left" asp-append-version="true" />
                 </a>
 
                 <span class="hidden lg:inline-block text-sm font-medium text-neutral-500 truncate">
@@ -172,8 +182,8 @@
                 </span>
             </div>
 
-            <!-- Droite : Profil utilisateur + Déconnexion -->
-            <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Droite : Profil utilisateur + Déconnexion (ne rétrécit jamais) -->
+            <div class="flex items-center gap-1 sm:gap-3 shrink-0">
                 <div class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200/80">
                     <span class="w-7 h-7 rounded-full bg-[#0a0a0a] text-white text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">
                         @initial
@@ -189,7 +199,7 @@
                 <form asp-controller="Auth" asp-action="Logout" method="post" class="inline">
                     @Html.AntiForgeryToken()
                     <button type="submit" title="Se déconnecter" aria-label="Se déconnecter"
-                            class="px-3 py-2 rounded-xl text-xs font-medium text-neutral-600 hover:text-[#d92d20] hover:bg-[#fef3f2] border border-transparent hover:border-[#fecdca] inline-flex items-center gap-2 transition">
+                            class="px-2 sm:px-3 py-2 rounded-xl text-xs font-medium text-neutral-600 hover:text-[#d92d20] hover:bg-[#fef3f2] border border-transparent hover:border-[#fecdca] inline-flex items-center gap-2 transition">
                         <i data-lucide="log-out" class="w-4 h-4"></i>
                         <span class="hidden md:inline">Déconnexion</span>
                     </button>

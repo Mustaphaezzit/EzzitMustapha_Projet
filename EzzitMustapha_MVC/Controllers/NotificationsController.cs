@@ -50,7 +50,10 @@ namespace EzzitMustapha_MVC.Controllers
                     Body = n.Body,
                     IsRead = n.IsRead,
                     SentByEmail = n.Channel == NotificationChannel.Email,
-                    HasTarget = n.ReferenceId != null && (n.ReferenceType == "Alert" || n.ReferenceType == "Vehicle" || n.ReferenceType == "Conversation"),
+                    HasTarget = n.ReferenceId != null
+                                && (n.ReferenceType == NotificationReference.Alert
+                                    || n.ReferenceType == NotificationReference.Vehicle
+                                    || n.ReferenceType == NotificationReference.Conversation),
                     CreatedAt = n.CreatedAt
                 })
                 .ToList();
@@ -79,16 +82,22 @@ namespace EzzitMustapha_MVC.Controllers
             var notification = MyNotifications(user.Id).FirstOrDefault(n => n.Id == id);
             if (notification is null) return NotFound();
 
-            MarkAsRead(notification);
+            notification.MarkAsRead();
             _myDb.SaveChanges();
 
-            return notification.ReferenceType switch
-            {
-                "Alert" when notification.ReferenceId.HasValue => RedirectToAction("Details", "Alerts", new { id = notification.ReferenceId }),
-                "Vehicle" when notification.ReferenceId.HasValue => RedirectToAction("Details", "Vehicles", new { id = notification.ReferenceId }),
-                "Conversation" when notification.ReferenceId.HasValue => RedirectToAction("Conversation", "Messages", new { id = notification.ReferenceId }),
-                _ => RedirectToAction(nameof(Index))
-            };
+            int? targetId = notification.ReferenceId;
+            if (targetId == null) return RedirectToAction(nameof(Index));
+
+            if (notification.ReferenceType == NotificationReference.Alert)
+                return RedirectToAction("Details", "Alerts", new { id = targetId });
+
+            if (notification.ReferenceType == NotificationReference.Vehicle)
+                return RedirectToAction("Details", "Vehicles", new { id = targetId });
+
+            if (notification.ReferenceType == NotificationReference.Conversation)
+                return RedirectToAction("Conversation", "Messages", new { id = targetId });
+
+            return RedirectToAction(nameof(Index));
         }
 
         // ==================== ACTIONS ====================
@@ -103,7 +112,7 @@ namespace EzzitMustapha_MVC.Controllers
             var notification = MyNotifications(user.Id).FirstOrDefault(n => n.Id == id);
             if (notification is null) return NotFound();
 
-            MarkAsRead(notification);
+            notification.MarkAsRead();
             _myDb.SaveChanges();
 
             return RedirectToAction(nameof(Index), new { unread, page });
@@ -117,7 +126,7 @@ namespace EzzitMustapha_MVC.Controllers
             if (user is null) return RedirectToAction("Index", "Auth");
 
             var unreadList = MyNotifications(user.Id).Where(n => !n.IsRead).ToList();
-            foreach (var n in unreadList) MarkAsRead(n);
+            foreach (var n in unreadList) n.MarkAsRead();
             _myDb.SaveChanges();
 
             if (unreadList.Count > 0)
@@ -158,13 +167,6 @@ namespace EzzitMustapha_MVC.Controllers
                 count = MyNotifications(user.Id).Count(n => !n.IsRead),
                 messages = _conversations.UnreadCount(user.Id)
             });
-        }
-
-        private static void MarkAsRead(Notification n)
-        {
-            if (n.IsRead) return;
-            n.IsRead = true;
-            n.ReadAt = DateTime.UtcNow;
         }
     }
 }

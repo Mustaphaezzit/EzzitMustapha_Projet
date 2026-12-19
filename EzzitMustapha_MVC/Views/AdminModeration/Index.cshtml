@@ -1,0 +1,120 @@
+@model EzzitMustapha_MVC.Models.ModerationListViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    ViewData["Title"] = "Modération";
+    ViewData["ActiveNav"] = "admin-moderation";
+
+    var tabs = new[]
+    {
+        (Closed: false, Label: "À examiner", Icon: "clock",       Count: Model.OpenCount),
+        (Closed: true,  Label: "Traités",    Icon: "check-check", Count: Model.ClosedCount)
+    };
+
+    const string pillOn = "bg-[#0a0a0a] text-white border-[#0a0a0a]";
+    const string pillOff = "bg-white text-neutral-600 border-neutral-200 hover:text-[#0a0a0a] hover:border-neutral-300";
+}
+
+<div class="w-full space-y-6">
+
+    <div>
+        <h1 class="text-2xl font-semibold text-[#0a0a0a]">Modération</h1>
+        <p class="text-sm text-neutral-500 font-light mt-0.5">
+            Alertes signalées par les propriétaires. Examinez le message et l'historique de l'expéditeur, puis décidez.
+        </p>
+    </div>
+
+    <!-- ==================== FILTRES ==================== -->
+    <nav class="flex flex-wrap gap-2" aria-label="Filtrer les signalements">
+        @foreach (var tab in tabs)
+        {
+            bool active = tab.Closed == Model.ShowClosed;
+            <a asp-action="Index" asp-route-closed="@(tab.Closed ? "true" : null)"
+               aria-current="@(active ? "page" : null)"
+               class="px-3.5 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border transition @(active ? pillOn : pillOff)">
+                <i data-lucide="@tab.Icon" class="w-4 h-4"></i>
+                <span>@tab.Label</span>
+                <span class="text-xs font-semibold px-1.5 py-0.5 rounded-md @(active ? "bg-white/15" : "bg-neutral-100 text-neutral-500")">@tab.Count</span>
+            </a>
+        }
+    </nav>
+
+    <!-- ==================== LISTE ==================== -->
+    @if (Model.Items.Count == 0)
+    {
+        <section class="bg-white border border-neutral-200 rounded-3xl p-10 text-center">
+            <span class="w-14 h-14 rounded-2xl bg-neutral-100 text-neutral-500 inline-flex items-center justify-center mb-4">
+                <i data-lucide="shield-check" class="w-7 h-7"></i>
+            </span>
+            <h2 class="text-base font-semibold text-[#0a0a0a]">@(Model.ShowClosed ? "Aucun signalement traité" : "Aucun signalement à examiner")</h2>
+            <p class="text-sm text-neutral-500 font-light mt-1">
+                @(Model.ShowClosed ? "Les décisions prises apparaîtront ici." : "Tout est à jour.")
+            </p>
+        </section>
+    }
+    else
+    {
+        <ul class="bg-white border border-neutral-200 rounded-3xl divide-y divide-neutral-100 overflow-hidden" aria-label="Signalements">
+            @foreach (var r in Model.Items)
+            {
+                var status = ReportDisplay.Status(r.Status);
+                var category = r.Category.HasValue ? AlertDisplay.Category(r.Category.Value) : ("Alerte", "bell");
+                <li>
+                    <a asp-action="Review" asp-route-id="@r.Id"
+                       class="flex items-center gap-3 sm:gap-4 p-4 sm:p-5 transition hover:bg-neutral-50">
+                        <span class="w-11 h-11 rounded-2xl bg-neutral-100 text-neutral-600 inline-flex items-center justify-center shrink-0">
+                            <i data-lucide="@category.Item2" class="w-5 h-5"></i>
+                        </span>
+
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span class="text-sm font-semibold text-[#0a0a0a]">@ReportDisplay.Reason(r.Reason)</span>
+                                <span class="text-xs text-neutral-400">·</span>
+                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border border-neutral-200 bg-neutral-50 text-neutral-600 inline-flex items-center gap-1">
+                                    <i data-lucide="@(r.TargetType == ReportTargetType.Message ? "messages-square" : "bell")" class="w-3 h-3"></i>@(r.TargetType == ReportTargetType.Message ? "Conversation" : "Alerte")
+                                </span>
+                                <span class="text-xs text-neutral-500">@category.Item1 · @r.VehicleName</span>
+                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border inline-flex items-center gap-1 @status.Classes">
+                                    <i data-lucide="@status.Icon" class="w-3 h-3"></i>@status.Label
+                                </span>
+                            </div>
+                            @if (!string.IsNullOrEmpty(r.MessagePreview))
+                            {
+                                <p class="text-sm text-neutral-500 font-light mt-1 truncate">« @r.MessagePreview »</p>
+                            }
+                        </div>
+
+                        <div class="flex flex-col items-end gap-1 shrink-0">
+                            <span class="text-xs text-neutral-400 whitespace-nowrap">
+                                @((Model.ShowClosed ? r.ReviewedAt ?? r.CreatedAt : r.CreatedAt).ToLocalTime().ToString("dd/MM HH:mm"))
+                            </span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-neutral-400"></i>
+                        </div>
+                    </a>
+                </li>
+            }
+        </ul>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm" aria-label="Pagination">
+                <span class="text-neutral-500">Page @Model.Page sur @Model.TotalPages · @Model.TotalCount signalement(s)</span>
+                <div class="flex gap-2">
+                    @if (Model.Page > 1)
+                    {
+                        <a asp-action="Index" asp-route-closed="@(Model.ShowClosed ? "true" : null)" asp-route-page="@(Model.Page - 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>Précédente
+                        </a>
+                    }
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <a asp-action="Index" asp-route-closed="@(Model.ShowClosed ? "true" : null)" asp-route-page="@(Model.Page + 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            Suivante<i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </a>
+                    }
+                </div>
+            </nav>
+        }
+    }
+</div>

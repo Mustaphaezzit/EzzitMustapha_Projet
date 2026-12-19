@@ -58,6 +58,22 @@
                 </button>
                 <p class="text-[11px] text-neutral-400 mt-2">Ne le partagez pas : toute personne qui l'a peut lire la conversation.</p>
             </div>
+
+            <!-- Signaler les messages du conducteur (étape 10b) -->
+            @if (Model.Messages.Any(m => !m.Mine))
+            {
+                <div class="bg-white border border-neutral-200 rounded-3xl p-5 scroll-mt-28">
+                    <partial name="_ReportForm" model="@(new ReportFormViewModel
+                    {
+                        ActionUrl = Url.Action("Report", new { token = Model.Token })!,
+                        IdPrefix = "chatReport",
+                        AnchorId = "signaler",
+                        ButtonLabel = "Signaler un message déplacé",
+                        ConfirmTitle = "Signaler cette conversation ?",
+                        ConfirmText = "La conversation sera fermée et les messages du conducteur seront examinés par notre équipe."
+                    })" />
+                </div>
+            }
         </div>
 
         <!-- ==================== COLONNE DROITE : FIL DE DISCUSSION ==================== -->
@@ -101,6 +117,9 @@
         </div>
     </div>
 </section>
+
+@* Fenêtre de confirmation (le layout public ne l'inclut pas) *@
+<partial name="_ConfirmModal" />
 
 @section Scripts {
     <script>

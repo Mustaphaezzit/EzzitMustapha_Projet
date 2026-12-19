@@ -20,7 +20,7 @@ namespace EzzitMustapha_MVC.Services
         public ScanProtectionService(IMemoryCache cache, IConfiguration config)
         {
             _cache = cache;
-            // Sel secret lu dans .env (Scan__IpHashSalt) : jamais en dur dans le code
+            // Sel secret lu dans la configuration ("Scan:IpHashSalt" dans appsettings.json, ou Scan__IpHashSalt dans .env) : jamais en dur dans le code
             _salt = config["Scan:IpHashSalt"] ?? "";
         }
 
@@ -28,7 +28,7 @@ namespace EzzitMustapha_MVC.Services
         public string Hash(string? value)
         {
             if (string.IsNullOrWhiteSpace(_salt) || _salt.Length < 16)
-                throw new InvalidOperationException("Configuration manquante : ajoutez Scan__IpHashSalt (au moins 16 caractères) dans le fichier .env.");
+                throw new InvalidOperationException("Configuration manquante : ajoutez \"Scan\": { \"IpHashSalt\": \"...\" } (au moins 16 caractères) dans appsettings.json.");
 
             var bytes = SHA256.HashData(Encoding.UTF8.GetBytes((value ?? "") + _salt));
             return Convert.ToHexString(bytes).ToLowerInvariant();
@@ -39,9 +39,16 @@ namespace EzzitMustapha_MVC.Services
         {
             lock (_lock)
             {
-                return Remaining($"scan:ip:{ipHash}", MaxAlertsPerIpPerHour)
-                    ?? Remaining($"scan:sv:{sessionId}:{vehicleId}", 1)
-                    ?? Remaining($"scan:veh:{vehicleId}", MaxAlertsPerVehiclePerHour);
+                // 1. Alertes envoyées depuis cette adresse IP dans l'heure
+                TimeSpan? wait = Remaining($"scan:ip:{ipHash}", MaxAlertsPerIpPerHour);
+                if (wait != null) return wait;
+
+                // 2. Une alerte par session et par véhicule toutes les 10 minutes
+                wait = Remaining($"scan:sv:{sessionId}:{vehicleId}", 1);
+                if (wait != null) return wait;
+
+                // 3. Alertes reçues par ce véhicule dans l'heure
+                return Remaining($"scan:veh:{vehicleId}", MaxAlertsPerVehiclePerHour);
             }
         }
 
@@ -58,7 +65,7 @@ namespace EzzitMustapha_MVC.Services
 
         private TimeSpan? Remaining(string key, int max)
         {
-            if (_cache.TryGetValue(key, out Window? window) && window is not null && window.Count >= max)
+            if (_cache.TryGetValue(key, out Window? window) && window != null && window.Count >= max)
             {
                 var wait = window.EndsAt - DateTime.UtcNow;
                 return wait > TimeSpan.Zero ? wait : null;

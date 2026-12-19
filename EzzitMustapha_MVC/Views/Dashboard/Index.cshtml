@@ -24,7 +24,7 @@
     <section class="lg:col-span-8 bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8" aria-labelledby="onboardingTitle">
         <div class="flex items-center justify-between gap-4 mb-7">
             <h2 id="onboardingTitle" class="text-lg font-semibold text-[#0a0a0a]">Pour bien démarrer</h2>
-            <span class="text-xs font-medium px-2.5 py-1 rounded-full @(isVerified ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-neutral-100 text-neutral-600")">
+            <span class="shrink-0 whitespace-nowrap text-xs font-medium px-2.5 py-1 rounded-full @(isVerified ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-neutral-100 text-neutral-600")">
                 @Model.CompletedStepsCount sur 3 terminées
             </span>
         </div>

@@ -322,7 +322,7 @@ namespace EzzitMustapha_MVC.Controllers
                 Body = approved
                     ? $"Votre {vehicleName} est validé. Votre QR Code est prêt à être imprimé."
                     : $"La carte grise de votre {vehicleName} n'a pas pu être validée. Consultez le motif et envoyez un nouveau document.",
-                ReferenceType = "Vehicle",
+                ReferenceType = NotificationReference.Vehicle,
                 ReferenceId = vehicle.Id
             });
 

@@ -141,6 +141,20 @@
                         <i data-lucide="lock" class="w-4 h-4"></i>Cette conversation est terminée : plus aucun message ne peut être envoyé.
                     </p>
                 }
+
+                @if (Model.ConversationMessages.Any(m => !m.Mine) && Model.Status != AlertStatus.Spam)
+                {
+                    <div class="border-t border-neutral-100 p-4 sm:p-5">
+                        <partial name="_ReportForm" model="@(new ReportFormViewModel
+                        {
+                            ActionUrl = Url.Action("ReportConversation", new { id = Model.Id })!,
+                            IdPrefix = "conversationReport",
+                            ButtonLabel = "Signaler la conversation",
+                            ConfirmTitle = "Signaler cette conversation ?",
+                            ConfirmText = "La conversation sera fermée et les messages de la personne seront examinés par notre équipe."
+                        })" />
+                    </div>
+                }
             </section>
         }
 
@@ -171,15 +185,16 @@
 
                 @if (Model.CanReport)
                 {
-                    <form asp-action="ReportAbuse" asp-route-id="@Model.Id" method="post" class="pt-3 border-t border-neutral-100"
-                          data-confirm="L'alerte sera retirée de votre liste. Si la même personne est signalée plusieurs fois, elle ne pourra plus envoyer d'alerte."
-                          data-confirm-title="Signaler cette alerte comme abus ?"
-                          data-confirm-ok="Oui, signaler"
-                          data-confirm-tone="danger">
-                        <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-sm font-medium text-[#d92d20] border border-[#fecdca] hover:bg-[#fef3f2] inline-flex items-center justify-center gap-2 transition">
-                            <i data-lucide="flag" class="w-4 h-4"></i>Signaler un abus
-                        </button>
-                    </form>
+                    <div class="pt-3 border-t border-neutral-100">
+                        <partial name="_ReportForm" model="@(new ReportFormViewModel
+                        {
+                            ActionUrl = Url.Action("ReportAbuse", new { id = Model.Id })!,
+                            IdPrefix = "alertReport",
+                            ButtonLabel = "Signaler un abus",
+                            ConfirmTitle = "Signaler cette alerte ?",
+                            ConfirmText = "L'alerte sera retirée de votre liste et examinée par notre équipe. Si la même personne est signalée plusieurs fois, elle ne pourra plus envoyer d'alerte."
+                        })" />
+                    </div>
                 }
 
                 @if (!Model.CanAcknowledge && !Model.CanResolve && !Model.CanReport)

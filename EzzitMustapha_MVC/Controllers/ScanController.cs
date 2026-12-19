@@ -27,14 +27,17 @@ namespace EzzitMustapha_MVC.Controllers
         private readonly MyDbContext _myDb;
         private readonly ScanProtectionService _protection;
         private readonly AlertNotificationService _alertNotifications;
+        private readonly AlertRewriteService _rewrite;
         private readonly ILogger<ScanController> _logger;
 
         public ScanController(MyDbContext myDb, ScanProtectionService protection,
-                              AlertNotificationService alertNotifications, ILogger<ScanController> logger)
+                              AlertNotificationService alertNotifications, AlertRewriteService rewrite,
+                              ILogger<ScanController> logger)
         {
             _myDb = myDb;
             _protection = protection;
             _alertNotifications = alertNotifications;
+            _rewrite = rewrite;
             _logger = logger;
         }
 
@@ -67,10 +70,10 @@ namespace EzzitMustapha_MVC.Controllers
                 return RedirectToAction("Sent");
 
             // 2. Valeurs autorisées seulement
-            if (vm.Category is not AlertCategory category || !AllowedCategories.Contains(category))
+            if (vm.Category == null || !AllowedCategories.Contains(vm.Category.Value))
                 ModelState.AddModelError(nameof(vm.Category), "Choisissez le type de problème.");
 
-            if (vm.Urgency is not AlertUrgency urgency || !Enum.IsDefined(urgency))
+            if (vm.Urgency == null || !Enum.IsDefined(vm.Urgency.Value))
                 ModelState.AddModelError(nameof(vm.Urgency), "Choisissez l'urgence.");
 
             if (!ModelState.IsValid)
@@ -95,9 +98,10 @@ namespace EzzitMustapha_MVC.Controllers
                 return RedirectToAction("Sent");
 
             // 5. Limites anti-abus
-            var wait = _protection.CheckLimits(ipHash, session.Id, qr.VehicleId);
-            if (wait is TimeSpan retryAfter)
+            TimeSpan? wait = _protection.CheckLimits(ipHash, session.Id, qr.VehicleId);
+            if (wait != null)
             {
+                TimeSpan retryAfter = wait.Value;
                 var seconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
                 Response.Headers.RetryAfter = seconds.ToString();
                 Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -108,6 +112,10 @@ namespace EzzitMustapha_MVC.Controllers
             // 6. Message nettoyé : texte brut, coordonnées et liens masqués
             var message = AlertMessageSanitizer.Clean(vm.Message, out _);
 
+            // 6 bis. Reformulation polie par l'IA (texte nettoyé + catégorie seulement). Jamais bloquant :
+            // en cas d'erreur, le texte nettoyé est gardé. Contenu toxique => alerte livrée, mais signalée à la modération.
+            var rewrite = _rewrite.Rewrite(message, vm.Category!.Value);
+
             var alert = new VehicleAlert
             {
                 VehicleId = qr.VehicleId,
@@ -116,9 +124,11 @@ namespace EzzitMustapha_MVC.Controllers
                 Category = vm.Category!.Value,
                 Urgency = vm.Urgency!.Value,
                 Status = AlertStatus.New,
-                OriginalMessage = message,
-                AiProcessedMessage = message,   // l'IA viendra plus tard
-                ModerationStatus = ModerationStatus.Visible
+                OriginalMessage = message,                 // visible de l'équipe de modération seulement
+                AiProcessedMessage = rewrite.Message,      // ce que voit le propriétaire
+                AiModel = rewrite.Model,
+                AiConfidence = rewrite.Confidence,
+                ModerationStatus = rewrite.Toxic ? ModerationStatus.Flagged : ModerationStatus.Visible
             };
             _myDb.VehicleAlerts.Add(alert);
 
@@ -149,6 +159,21 @@ namespace EzzitMustapha_MVC.Controllers
             session.AlertCount++;
             session.LastSeenAt = DateTime.UtcNow;
             _myDb.SaveChanges();
+
+            // Signalement automatique (sans ReporterUserId) : il faut l'Id de l'alerte, donc après le premier SaveChanges
+            if (rewrite.Toxic)
+            {
+                _myDb.Reports.Add(new Report
+                {
+                    ReporterUserId = null,
+                    TargetType = ReportTargetType.Alert,
+                    TargetId = alert.Id,
+                    Reason = ReportReason.Inappropriate,
+                    Details = ReportDisplay.AutomaticDetails,
+                    Status = ReportStatus.Open
+                });
+                _myDb.SaveChanges();
+            }
 
             _protection.RegisterAlert(ipHash, session.Id, qr.VehicleId);
             _logger.LogInformation("Alerte créée pour le véhicule {VehicleId}", qr.VehicleId);
@@ -203,9 +228,10 @@ namespace EzzitMustapha_MVC.Controllers
 
         private ScanViewModel BuildViewModel(VehicleQrCode qr, ScanViewModel vm)
         {
+            // Une seule requête : marque, modèle, couleur (affichés) + propriétaire (jamais affiché)
             var vehicle = _myDb.Vehicles
                 .Where(v => v.Id == qr.VehicleId)
-                .Select(v => new { v.Brand, v.Model, v.Color })
+                .Select(v => new { v.Brand, v.Model, v.Color, v.OwnerId })
                 .First();
 
             vm.Token = qr.Token;
@@ -213,8 +239,7 @@ namespace EzzitMustapha_MVC.Controllers
             vm.Model = vehicle.Model;
             vm.Color = vehicle.Color;
 
-            var owner = _myDb.Vehicles.Where(v => v.Id == qr.VehicleId).Select(v => v.OwnerId).First();
-            var me = FindIdentifiableUser(owner);
+            var me = FindIdentifiableUser(vehicle.OwnerId);
             vm.CanIdentify = me is not null;
             vm.IdentifyAsName = me?.FullName ?? "";
             return vm;

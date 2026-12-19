@@ -15,11 +15,26 @@ public class Notification : Base
     [MaxLength(150)] public string Title { get; set; } = "";
     [MaxLength(500)] public string Body { get; set; } = "";       // texte court et neutre
 
-    [MaxLength(50)] public string? ReferenceType { get; set; }    // ex. "Alert"
+    [MaxLength(50)] public string? ReferenceType { get; set; }    // une valeur de NotificationReference
     public int? ReferenceId { get; set; }
 
     public NotificationChannel Channel { get; set; } = NotificationChannel.InApp;
     public bool IsRead { get; set; }
     public DateTime? ReadAt { get; set; }
     public DateTime? SentAt { get; set; }
+
+    public void MarkAsRead()
+    {
+        if (IsRead) return;
+        IsRead = true;
+        ReadAt = DateTime.UtcNow;
+    }
+}
+
+// Valeurs possibles de Notification.ReferenceType (élément vers lequel mène la notification)
+public static class NotificationReference
+{
+    public const string Alert = "Alert";
+    public const string Vehicle = "Vehicle";
+    public const string Conversation = "Conversation";
 }

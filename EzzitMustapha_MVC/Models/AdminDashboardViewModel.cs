@@ -11,6 +11,9 @@ namespace EzzitMustapha_MVC.Models
         public int RejectedCount { get; set; }
         public DateTime? OldestPendingAt { get; set; }
 
+        // Modération (Admin et Moderator) : signalements qui attendent une décision
+        public int OpenReportCount { get; set; }
+
         // Les 5 demandes qui attendent depuis le plus longtemps
         public List<AdminVehicleListItem> OldestPending { get; set; } = new();
 

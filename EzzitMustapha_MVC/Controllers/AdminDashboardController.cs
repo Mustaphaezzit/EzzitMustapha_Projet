@@ -45,6 +45,7 @@ namespace EzzitMustapha_MVC.Controllers
                 VerifiedCount = activeVehicles.Count(v => v.VerificationStatus == VerificationStatus.Verified),
                 RejectedCount = activeVehicles.Count(v => v.VerificationStatus == VerificationStatus.Rejected),
                 OldestPendingAt = oldestPending.FirstOrDefault()?.SubmittedAt,
+                OpenReportCount = _myDb.Reports.Count(r => !r.IsDeleted && r.Status == ReportStatus.Open),
                 OldestPending = oldestPending
             };
 

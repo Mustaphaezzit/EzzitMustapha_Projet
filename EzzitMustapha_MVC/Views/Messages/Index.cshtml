@@ -98,7 +98,7 @@
 
         @if (Model.TotalPages > 1)
         {
-            <nav class="flex items-center justify-between gap-3 text-sm" aria-label="Pagination">
+            <nav class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm" aria-label="Pagination">
                 <span class="text-neutral-500">Page @Model.Page sur @Model.TotalPages · @Model.TotalCount conversation(s)</span>
                 <div class="flex gap-2">
                     @if (Model.Page > 1)

@@ -26,9 +26,9 @@
         </div>
         @if (Model.UnreadCount > 0)
         {
-            <form asp-action="MarkAllRead" method="post" class="self-start sm:self-auto">
+            <form asp-action="MarkAllRead" method="post" class="self-start sm:self-auto shrink-0">
                 <button type="submit"
-                        class="px-3.5 py-2 rounded-xl text-sm font-medium border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-2 transition">
+                        class="px-3.5 py-2 rounded-xl text-sm font-medium border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-2 whitespace-nowrap transition">
                     <i data-lucide="check-check" class="w-4 h-4"></i>Tout marquer comme lu
                 </button>
             </form>
@@ -131,7 +131,7 @@
 
         @if (Model.TotalPages > 1)
         {
-            <nav class="flex items-center justify-between gap-3 text-sm" aria-label="Pagination">
+            <nav class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm" aria-label="Pagination">
                 <span class="text-neutral-500">Page @Model.Page sur @Model.TotalPages · @Model.TotalCount notification(s)</span>
                 <div class="flex gap-2">
                     @if (Model.Page > 1)

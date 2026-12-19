@@ -53,6 +53,21 @@
         </div>
     </section>
 
+    <!-- ==================== MODÉRATION (ADMIN + MODÉRATEUR) ==================== -->
+    <a asp-controller="AdminModeration" asp-action="Index"
+       class="bg-white border @(Model.OpenReportCount > 0 ? "border-[#0a0a0a]" : "border-neutral-200") rounded-3xl p-5 sm:p-6 flex items-center gap-4 hover:shadow-sm transition">
+        <span class="w-11 h-11 rounded-2xl @(Model.OpenReportCount > 0 ? "bg-[#0a0a0a] text-white" : "bg-neutral-100 text-neutral-500") inline-flex items-center justify-center shrink-0">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+        </span>
+        <span class="min-w-0 flex-1">
+            <span class="block text-base font-semibold text-[#0a0a0a]">
+                @(Model.OpenReportCount > 0 ? $"{Model.OpenReportCount} signalement(s) à examiner" : "Aucun signalement à examiner")
+            </span>
+            <span class="block text-sm text-neutral-500 font-light">Alertes signalées comme abus par les propriétaires</span>
+        </span>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-neutral-400 shrink-0"></i>
+    </a>
+
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
         <!-- ==================== FILE D'ATTENTE ==================== -->

@@ -1,0 +1,23 @@
+@*
+    Confirmation après le signalement d'une conversation par le scanner anonyme (étape 10b).
+    Ne rien dire sur le conducteur ni sur la décision à venir.
+*@
+@{
+    ViewData["Title"] = "Signalement envoyé";
+}
+
+<section class="bg-neutral-50 border-b border-neutral-200/80">
+    <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-10 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch">
+        <div class="lg:col-span-7 bg-white border border-neutral-200 rounded-3xl p-8 sm:p-10 flex flex-col justify-center text-center lg:text-start" role="status">
+            <span class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-700 inline-flex items-center justify-center mb-5 mx-auto lg:mx-0">
+                <i data-lucide="shield-check" class="w-7 h-7"></i>
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-semibold mb-3">Merci, votre signalement est envoyé</h1>
+            <p class="text-sm sm:text-base text-neutral-500 font-light leading-relaxed">
+                La conversation est fermée : plus aucun message ne peut être échangé avec ce lien.
+                Notre équipe va examiner les messages signalés.
+            </p>
+        </div>
+        <partial name="~/Views/Scan/_ScanPromo.cshtml" />
+    </div>
+</section>
