@@ -96,5 +96,6 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 app.MapHub<EzzitMustapha_MVC.Hubs.NotificationHub>("/hubs/notifications");
+app.MapHub<EzzitMustapha_MVC.Hubs.ChatHub>("/hubs/chat");   // page publique du scanner (sans compte)
 
 app.Run();

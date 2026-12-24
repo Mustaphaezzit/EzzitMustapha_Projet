@@ -10,12 +10,15 @@ namespace EzzitMustapha_MVC.Services
     {
         private readonly MyDbContext _myDb;
         private readonly IHubContext<NotificationHub> _hub;
+        private readonly IHubContext<ChatHub> _chatHub;
         private readonly ILogger<NotificationPushService> _logger;
 
-        public NotificationPushService(MyDbContext myDb, IHubContext<NotificationHub> hub, ILogger<NotificationPushService> logger)
+        public NotificationPushService(MyDbContext myDb, IHubContext<NotificationHub> hub, IHubContext<ChatHub> chatHub,
+                                       ILogger<NotificationPushService> logger)
         {
             _myDb = myDb;
             _hub = hub;
+            _chatHub = chatHub;
             _logger = logger;
         }
 
@@ -37,13 +40,45 @@ namespace EzzitMustapha_MVC.Services
             }
         }
 
-        // Icône Messages : nouveau nombre de messages non lus
-        public void PushMessages(int userId, int unreadMessages)
+        // Cloche : nouveau compteur seulement (des notifications viennent d'être lues ailleurs) ; pas de toast
+        public void PushCount(int userId)
+        {
+            try
+            {
+                int unread = _myDb.Notifications.Count(n => n.UserId == userId && !n.IsDeleted && !n.IsRead);
+                _hub.Clients.User(userId.ToString())
+                    .SendAsync("notification", new { count = unread })
+                    .GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("Envoi temps réel (compteur) impossible pour l'utilisateur {UserId} ({Error})", userId, ex.GetType().Name);
+            }
+        }
+
+        // Page publique du scanner : signal vide « il y a du nouveau » (nouveau message ou conversation fermée)
+        public void PingConversation(int conversationId)
+        {
+            try
+            {
+                _chatHub.Clients.Group(ChatHub.GroupName(conversationId))
+                    .SendAsync("chat")
+                    .GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("Envoi temps réel (conversation {ConversationId}) impossible ({Error})", conversationId, ex.GetType().Name);
+            }
+        }
+
+        // Icône Messages : nouveau nombre de messages non lus.
+        // fresh = true : un message vient d'arriver (la conversation ouverte va le chercher) ; false : simple mise à jour après lecture.
+        public void PushMessages(int userId, int unreadMessages, bool fresh = true)
         {
             try
             {
                 _hub.Clients.User(userId.ToString())
-                    .SendAsync("messages", new { count = unreadMessages })
+                    .SendAsync("messages", new { count = unreadMessages, fresh })
                     .GetAwaiter().GetResult();
             }
             catch (Exception ex)

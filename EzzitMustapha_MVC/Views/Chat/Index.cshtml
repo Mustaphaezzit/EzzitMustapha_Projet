@@ -1,200 +1,215 @@
-@model EzzitMustapha_MVC.Models.ChatViewModel
-@{
-    ViewData["Title"] = Model.JustSent ? "Alerte envoyée" : "Votre conversation";
-    var expiresLocal = Model.ExpiresAt.ToLocalTime().ToString("dd/MM/yyyy à HH:mm");
-    int lastId = Model.Messages.Count > 0 ? Model.Messages[^1].Id : 0;
-}
-
-<section class="bg-neutral-50 border-b border-neutral-200/80">
-    <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
-
-        <!-- ==================== COLONNE GAUCHE : CONFIRMATION + VÉHICULE + LIEN ==================== -->
-        <div class="lg:col-span-5 space-y-5 lg:sticky lg:top-28">
-
-            @if (Model.JustSent)
-            {
-                <div class="bg-white border border-emerald-200 rounded-3xl p-5 flex items-start gap-4" role="status">
-                    <span class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 inline-flex items-center justify-center shrink-0">
-                        <i data-lucide="check-circle" class="w-6 h-6"></i>
-                    </span>
-                    <div>
-                        <h1 class="text-lg font-semibold">Alerte envoyée, merci !</h1>
-                        <p class="text-sm text-neutral-500 font-light mt-0.5">Votre message a bien été transmis. Le conducteur peut vous répondre ici.</p>
-                    </div>
-                </div>
-            }
-            else
-            {
-                <div>
-                    <h1 class="text-2xl sm:text-3xl font-semibold leading-tight">Votre conversation</h1>
-                    <p class="text-sm text-neutral-500 font-light mt-2">Échangez avec le conducteur sans révéler votre identité.</p>
-                </div>
-            }
-
-            <!-- Véhicule et alerte : marque, modèle, couleur UNIQUEMENT -->
-            <div class="bg-white border border-neutral-200 rounded-3xl p-5 flex items-center gap-4" aria-label="Véhicule concerné">
-                <span class="w-14 h-14 rounded-2xl bg-neutral-100 inline-flex items-center justify-center shrink-0">
-                    <i data-lucide="car" class="w-7 h-7 text-neutral-700"></i>
-                </span>
-                <div class="min-w-0">
-                    <p class="text-lg font-semibold truncate">@Model.Brand @Model.Model</p>
-                    <p class="text-sm text-neutral-500">Couleur : @Model.Color</p>
-                    <p class="text-xs text-neutral-500 mt-1 inline-flex items-center gap-1.5">
-                        <i data-lucide="@Model.CategoryIcon" class="w-3.5 h-3.5"></i>Alerte : @Model.CategoryLabel
-                    </p>
-                </div>
-            </div>
-
-            <!-- Lien à garder -->
-            <div class="bg-[#0a0a0a] text-white rounded-3xl p-5">
-                <h2 class="text-sm font-semibold flex items-center gap-2"><i data-lucide="bookmark" class="w-4 h-4"></i>Gardez ce lien</h2>
-                <p class="text-xs text-neutral-300 font-light mt-1 leading-relaxed">
-                    C'est le seul moyen de revenir lire la réponse du conducteur. Ajoutez cette page à vos favoris ou copiez le lien.
-                    Il reste valable jusqu'au <strong class="font-medium text-white">@expiresLocal</strong>.
-                </p>
-                <button type="button" id="copyLinkBtn"
-                        class="mt-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium bg-white text-[#0a0a0a] hover:bg-neutral-200 inline-flex items-center justify-center gap-2 transition">
-                    <i data-lucide="copy" class="w-4 h-4"></i><span>Copier le lien</span>
-                </button>
-                <p class="text-[11px] text-neutral-400 mt-2">Ne le partagez pas : toute personne qui l'a peut lire la conversation.</p>
-            </div>
-
-            <!-- Signaler les messages du conducteur (étape 10b) -->
-            @if (Model.Messages.Any(m => !m.Mine))
-            {
-                <div class="bg-white border border-neutral-200 rounded-3xl p-5 scroll-mt-28">
-                    <partial name="_ReportForm" model="@(new ReportFormViewModel
-                    {
-                        ActionUrl = Url.Action("Report", new { token = Model.Token })!,
-                        IdPrefix = "chatReport",
-                        AnchorId = "signaler",
-                        ButtonLabel = "Signaler un message déplacé",
-                        ConfirmTitle = "Signaler cette conversation ?",
-                        ConfirmText = "La conversation sera fermée et les messages du conducteur seront examinés par notre équipe."
-                    })" />
-                </div>
-            }
-        </div>
-
-        <!-- ==================== COLONNE DROITE : FIL DE DISCUSSION ==================== -->
-        <div class="lg:col-span-7 bg-white border border-neutral-200 rounded-3xl flex flex-col" id="fil">
-            <div class="px-5 sm:px-6 py-4 border-b border-neutral-100 flex items-center justify-between gap-3">
-                <h2 class="text-base font-semibold flex items-center gap-2"><i data-lucide="messages-square" class="w-5 h-5"></i>Messages</h2>
-                <span class="text-xs text-neutral-400 inline-flex items-center gap-1.5"><i data-lucide="eye-off" class="w-3.5 h-3.5"></i>Anonyme des deux côtés</span>
-            </div>
-
-            <ol id="messageList" class="flex-1 px-5 sm:px-6 py-5 space-y-3 max-h-[55vh] min-h-[220px] overflow-y-auto" aria-live="polite" aria-label="Fil de discussion">
-                @foreach (var m in Model.Messages)
-                {
-                    <li class="flex @(m.Mine ? "justify-end" : "justify-start")" data-id="@m.Id">
-                        <div class="max-w-[85%]">
-                            <p class="text-[11px] text-neutral-400 mb-1 @(m.Mine ? "text-end" : "")">@(m.Mine ? "Vous" : "Conducteur") · @m.Time</p>
-                            <p class="px-4 py-2.5 rounded-2xl text-sm whitespace-pre-line break-words @(m.Mine ? "bg-[#0a0a0a] text-white rounded-br-md" : "bg-neutral-100 text-[#0a0a0a] rounded-bl-md")">@m.Content</p>
-                        </div>
-                    </li>
-                }
-            </ol>
-            <p id="emptyHint" class="px-6 pb-4 text-sm text-neutral-400 text-center @(Model.Messages.Any(x => !x.Mine) ? "hidden" : "")">
-                <i data-lucide="hourglass" class="w-4 h-4 inline -mt-0.5"></i> Le conducteur n'a pas encore répondu. Cette page se met à jour toute seule.
-            </p>
-
-            <form asp-controller="Chat" asp-action="Index" asp-route-token="@Model.Token" method="post" id="chatForm"
-                  class="border-t border-neutral-100 p-4 sm:p-5 space-y-2" novalidate>
-                <div asp-validation-summary="ModelOnly" class="text-sm text-[#d92d20]"></div>
-                <label for="Message" class="sr-only">Votre message</label>
-                <div class="flex items-end gap-2">
-                    <textarea id="Message" name="Message" rows="2" maxlength="300" required aria-describedby="chatHelp"
-                              class="flex-1 px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white resize-none focus:outline-none focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5 transition"
-                              placeholder="Écrire au conducteur…">@Model.Message</textarea>
-                    <button type="submit" id="chatSend" aria-label="Envoyer"
-                            class="h-11 w-11 rounded-xl bg-[#0a0a0a] text-white hover:bg-neutral-800 inline-flex items-center justify-center shrink-0 transition disabled:opacity-60">
-                        <i data-lucide="send" class="w-4 h-4"></i>
-                    </button>
-                </div>
-                <span asp-validation-for="Message" class="block text-xs text-[#d92d20]"></span>
-                <p id="chatHelp" class="text-xs text-neutral-400">300 caractères maximum. Numéros, e-mails et liens sont masqués.</p>
-            </form>
-        </div>
-    </div>
-</section>
-
-@* Fenêtre de confirmation (le layout public ne l'inclut pas) *@
-<partial name="_ConfirmModal" />
-
-@section Scripts {
-    <script>
-        (function () {
-            const list = document.getElementById('messageList');
-            const hint = document.getElementById('emptyHint');
-            const pollUrl = '@Url.Action("Messages", "Chat", new { token = Model.Token })';
-            let lastId = @lastId;
-            let timer = null;
-
-            function scrollBottom() { list.scrollTop = list.scrollHeight; }
-            scrollBottom();
-
-            // Construit un message avec textContent (jamais innerHTML sur du contenu utilisateur)
-            function append(m) {
-                if (list.querySelector('[data-id="' + m.id + '"]')) return;
-                const li = document.createElement('li');
-                li.className = 'flex ' + (m.mine ? 'justify-end' : 'justify-start');
-                li.dataset.id = m.id;
-                const wrap = document.createElement('div');
-                wrap.className = 'max-w-[85%]';
-                const meta = document.createElement('p');
-                meta.className = 'text-[11px] text-neutral-400 mb-1' + (m.mine ? ' text-end' : '');
-                meta.textContent = (m.mine ? 'Vous' : 'Conducteur') + ' · ' + m.time;
-                const bubble = document.createElement('p');
-                bubble.className = 'px-4 py-2.5 rounded-2xl text-sm whitespace-pre-line break-words ' +
-                    (m.mine ? 'bg-[#0a0a0a] text-white rounded-br-md' : 'bg-neutral-100 text-[#0a0a0a] rounded-bl-md');
-                bubble.textContent = m.content;
-                wrap.append(meta, bubble);
-                li.append(wrap);
-                list.append(li);
-                if (!m.mine) hint.classList.add('hidden');
-            }
-
-            function poll() {
-                fetch(pollUrl + '?after=' + lastId, { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
-                    .then(function (r) { return r.ok ? r.json() : null; })
-                    .then(function (data) {
-                        if (!data) return;
-                        if (data.ended) { stop(); location.reload(); return; }
-                        if (data.messages.length) {
-                            data.messages.forEach(function (m) { append(m); lastId = Math.max(lastId, m.id); });
-                            scrollBottom();
-                        }
-                    })
-                    .catch(function () { /* réseau indisponible : on réessaiera */ });
-            }
-            function start() { if (!timer) timer = setInterval(poll, 10000); }
-            function stop() { clearInterval(timer); timer = null; }
-            document.addEventListener('visibilitychange', function () {
-                if (document.hidden) { stop(); } else { poll(); start(); }
-            });
-            if (!document.hidden) start();
-
-            // Envoi : bouton désactivé pour éviter le double envoi ; Entrée envoie, Maj+Entrée va à la ligne
-            const form = document.getElementById('chatForm');
-            const textarea = document.getElementById('Message');
-            form.addEventListener('submit', function (e) {
-                if (!textarea.value.trim()) { e.preventDefault(); textarea.focus(); return; }
-                document.getElementById('chatSend').disabled = true;
-            });
-            textarea.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
-            });
-
-            // Copier le lien de la page
-            const copyBtn = document.getElementById('copyLinkBtn');
-            copyBtn.addEventListener('click', function () {
-                const label = copyBtn.querySelector('span');
-                const url = location.href.split('#')[0];
-                (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject())
-                    .then(function () { label.textContent = 'Lien copié'; })
-                    .catch(function () { window.prompt('Copiez ce lien :', url); });
-                setTimeout(function () { label.textContent = 'Copier le lien'; }, 2500);
-            });
-        })();
-    </script>
-}
+@model EzzitMustapha_MVC.Models.ChatViewModel
+@{
+    ViewData["Title"] = Model.JustSent ? "Alerte envoyée" : "Votre conversation";
+    var expiresLocal = Model.ExpiresAt.ToLocalTime().ToString("dd/MM/yyyy à HH:mm");
+    int lastId = Model.Messages.Count > 0 ? Model.Messages[^1].Id : 0;
+}
+
+<section class="bg-neutral-50 border-b border-neutral-200/80">
+    <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
+
+        <!-- ==================== COLONNE GAUCHE : CONFIRMATION + VÉHICULE + LIEN ==================== -->
+        <div class="lg:col-span-5 space-y-5 lg:sticky lg:top-28">
+
+            @if (Model.JustSent)
+            {
+                <div class="bg-white border border-emerald-200 rounded-3xl p-5 flex items-start gap-4" role="status">
+                    <span class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 inline-flex items-center justify-center shrink-0">
+                        <i data-lucide="check-circle" class="w-6 h-6"></i>
+                    </span>
+                    <div>
+                        <h1 class="text-lg font-semibold">Alerte envoyée, merci !</h1>
+                        <p class="text-sm text-neutral-500 font-light mt-0.5">Votre message a bien été transmis. Le conducteur peut vous répondre ici.</p>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-semibold leading-tight">Votre conversation</h1>
+                    <p class="text-sm text-neutral-500 font-light mt-2">Échangez avec le conducteur sans révéler votre identité.</p>
+                </div>
+            }
+
+            <!-- Véhicule et alerte : marque, modèle, couleur UNIQUEMENT -->
+            <div class="bg-white border border-neutral-200 rounded-3xl p-5 flex items-center gap-4" aria-label="Véhicule concerné">
+                <span class="w-14 h-14 rounded-2xl bg-neutral-100 inline-flex items-center justify-center shrink-0">
+                    <i data-lucide="car" class="w-7 h-7 text-neutral-700"></i>
+                </span>
+                <div class="min-w-0">
+                    <p class="text-lg font-semibold truncate">@Model.Brand @Model.Model</p>
+                    <p class="text-sm text-neutral-500">Couleur : @Model.Color</p>
+                    <p class="text-xs text-neutral-500 mt-1 inline-flex items-center gap-1.5">
+                        <i data-lucide="@Model.CategoryIcon" class="w-3.5 h-3.5"></i>Alerte : @Model.CategoryLabel
+                    </p>
+                </div>
+            </div>
+
+            <!-- Lien à garder -->
+            <div class="bg-[#0a0a0a] text-white rounded-3xl p-5">
+                <h2 class="text-sm font-semibold flex items-center gap-2"><i data-lucide="bookmark" class="w-4 h-4"></i>Gardez ce lien</h2>
+                <p class="text-xs text-neutral-300 font-light mt-1 leading-relaxed">
+                    C'est le seul moyen de revenir lire la réponse du conducteur. Ajoutez cette page à vos favoris ou copiez le lien.
+                    Il reste valable jusqu'au <strong class="font-medium text-white">@expiresLocal</strong>.
+                </p>
+                <button type="button" id="copyLinkBtn"
+                        class="mt-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium bg-white text-[#0a0a0a] hover:bg-neutral-200 inline-flex items-center justify-center gap-2 transition">
+                    <i data-lucide="copy" class="w-4 h-4"></i><span>Copier le lien</span>
+                </button>
+                <p class="text-[11px] text-neutral-400 mt-2">Ne le partagez pas : toute personne qui l'a peut lire la conversation.</p>
+            </div>
+
+            <!-- Signaler les messages du conducteur (étape 10b) -->
+            @if (Model.Messages.Any(m => !m.Mine))
+            {
+                <div class="bg-white border border-neutral-200 rounded-3xl p-5 scroll-mt-28">
+                    <partial name="_ReportForm" model="@(new ReportFormViewModel
+                    {
+                        ActionUrl = Url.Action("Report", new { token = Model.Token })!,
+                        IdPrefix = "chatReport",
+                        AnchorId = "signaler",
+                        ButtonLabel = "Signaler un message déplacé",
+                        ConfirmTitle = "Signaler cette conversation ?",
+                        ConfirmText = "La conversation sera fermée et les messages du conducteur seront examinés par notre équipe."
+                    })" />
+                </div>
+            }
+        </div>
+
+        <!-- ==================== COLONNE DROITE : FIL DE DISCUSSION ==================== -->
+        <div class="lg:col-span-7 bg-white border border-neutral-200 rounded-3xl flex flex-col" id="fil">
+            <div class="px-5 sm:px-6 py-4 border-b border-neutral-100 flex items-center justify-between gap-3">
+                <h2 class="text-base font-semibold flex items-center gap-2"><i data-lucide="messages-square" class="w-5 h-5"></i>Messages</h2>
+                <span class="text-xs text-neutral-400 inline-flex items-center gap-1.5"><i data-lucide="eye-off" class="w-3.5 h-3.5"></i>Anonyme des deux côtés</span>
+            </div>
+
+            <ol id="messageList" class="flex-1 px-5 sm:px-6 py-5 space-y-3 max-h-[55vh] min-h-[220px] overflow-y-auto" aria-live="polite" aria-label="Fil de discussion">
+                @foreach (var m in Model.Messages)
+                {
+                    <li class="flex @(m.Mine ? "justify-end" : "justify-start")" data-id="@m.Id">
+                        <div class="max-w-[85%]">
+                            <p class="text-[11px] text-neutral-400 mb-1 @(m.Mine ? "text-end" : "")">@(m.Mine ? "Vous" : "Conducteur") · @m.Time</p>
+                            <p class="px-4 py-2.5 rounded-2xl text-sm whitespace-pre-line break-words @(m.Mine ? "bg-[#0a0a0a] text-white rounded-br-md" : "bg-neutral-100 text-[#0a0a0a] rounded-bl-md")">@m.Content</p>
+                        </div>
+                    </li>
+                }
+            </ol>
+            <p id="emptyHint" class="px-6 pb-4 text-sm text-neutral-400 text-center @(Model.Messages.Any(x => !x.Mine) ? "hidden" : "")">
+                <i data-lucide="hourglass" class="w-4 h-4 inline -mt-0.5"></i> Le conducteur n'a pas encore répondu. Cette page se met à jour toute seule.
+            </p>
+
+            <form asp-controller="Chat" asp-action="Index" asp-route-token="@Model.Token" method="post" id="chatForm"
+                  class="border-t border-neutral-100 p-4 sm:p-5 space-y-2" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-sm text-[#d92d20]"></div>
+                <label for="Message" class="sr-only">Votre message</label>
+                <div class="flex items-end gap-2">
+                    <textarea id="Message" name="Message" rows="2" maxlength="300" required aria-describedby="chatHelp"
+                              class="nb-input flex-1 resize-none"
+                              placeholder="Écrire au conducteur…">@Model.Message</textarea>
+                    <button type="submit" id="chatSend" aria-label="Envoyer"
+                            class="h-11 w-11 rounded-xl bg-[#0a0a0a] text-white hover:bg-neutral-800 inline-flex items-center justify-center shrink-0 transition disabled:opacity-60">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <span asp-validation-for="Message" class="block text-xs text-[#d92d20]"></span>
+                <p id="chatHelp" class="text-xs text-neutral-400">300 caractères maximum. Numéros, e-mails et liens sont masqués.</p>
+            </form>
+        </div>
+    </div>
+</section>
+
+@* Fenêtre de confirmation (le layout public ne l'inclut pas) *@
+<partial name="_ConfirmModal" />
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script>
+        (function () {
+            const list = document.getElementById('messageList');
+            const hint = document.getElementById('emptyHint');
+            const pollUrl = '@Url.Action("Messages", "Chat", new { token = Model.Token })';
+            let lastId = @lastId;
+            let timer = null;
+
+            function scrollBottom() { list.scrollTop = list.scrollHeight; }
+            scrollBottom();
+
+            // Construit un message avec textContent (jamais innerHTML sur du contenu utilisateur)
+            function append(m) {
+                if (list.querySelector('[data-id="' + m.id + '"]')) return;
+                const li = document.createElement('li');
+                li.className = 'flex ' + (m.mine ? 'justify-end' : 'justify-start');
+                li.dataset.id = m.id;
+                const wrap = document.createElement('div');
+                wrap.className = 'max-w-[85%]';
+                const meta = document.createElement('p');
+                meta.className = 'text-[11px] text-neutral-400 mb-1' + (m.mine ? ' text-end' : '');
+                meta.textContent = (m.mine ? 'Vous' : 'Conducteur') + ' · ' + m.time;
+                const bubble = document.createElement('p');
+                bubble.className = 'px-4 py-2.5 rounded-2xl text-sm whitespace-pre-line break-words ' +
+                    (m.mine ? 'bg-[#0a0a0a] text-white rounded-br-md' : 'bg-neutral-100 text-[#0a0a0a] rounded-bl-md');
+                bubble.textContent = m.content;
+                wrap.append(meta, bubble);
+                li.append(wrap);
+                list.append(li);
+                if (!m.mine) hint.classList.add('hidden');
+            }
+
+            function poll() {
+                fetch(pollUrl + '?after=' + lastId, { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (data) {
+                        if (!data) return;
+                        if (data.ended) { stop(); location.reload(); return; }
+                        if (data.messages.length) {
+                            data.messages.forEach(function (m) { append(m); lastId = Math.max(lastId, m.id); });
+                            scrollBottom();
+                        }
+                    })
+                    .catch(function () { /* réseau indisponible : on réessaiera */ });
+            }
+            function start() { if (!timer) timer = setInterval(poll, 10000); }
+            function stop() { clearInterval(timer); timer = null; }
+            document.addEventListener('visibilitychange', function () {
+                if (document.hidden) { stop(); } else { poll(); start(); }
+            });
+            if (!document.hidden) start();
+
+            // Temps réel : le serveur envoie un signal vide quand le conducteur répond (ou ferme la conversation),
+            // on va alors chercher les messages tout de suite. Le polling de 10 s reste le secours.
+            if (window.signalR) {
+                const connection = new signalR.HubConnectionBuilder()
+                    .withUrl('@Url.Content("~/hubs/chat")')
+                    .withAutomaticReconnect()
+                    .configureLogging(signalR.LogLevel.None)
+                    .build();
+                const join = function () { return connection.invoke('Join', @Json.Serialize(Model.Token)); };
+                connection.on('chat', poll);
+                connection.onreconnected(function () { join().then(poll).catch(function () { }); });   // groupe perdu à la reconnexion
+                connection.start().then(join).catch(function () { /* secours : polling */ });
+            }
+
+            // Envoi : bouton désactivé pour éviter le double envoi ; Entrée envoie, Maj+Entrée va à la ligne
+            const form = document.getElementById('chatForm');
+            const textarea = document.getElementById('Message');
+            form.addEventListener('submit', function (e) {
+                if (!textarea.value.trim()) { e.preventDefault(); textarea.focus(); return; }
+                document.getElementById('chatSend').disabled = true;
+            });
+            textarea.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+            });
+
+            // Copier le lien de la page
+            const copyBtn = document.getElementById('copyLinkBtn');
+            copyBtn.addEventListener('click', function () {
+                const label = copyBtn.querySelector('span');
+                const url = location.href.split('#')[0];
+                (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject())
+                    .then(function () { label.textContent = 'Lien copié'; })
+                    .catch(function () { window.prompt('Copiez ce lien :', url); });
+                setTimeout(function () { label.textContent = 'Copier le lien'; }, 2500);
+            });
+        })();
+    </script>
+}
