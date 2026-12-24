@@ -1,0 +1,137 @@
+@model EzzitMustapha_MVC.Models.AdminUserListViewModel
+@{
+    ViewData["Title"] = "Utilisateurs";
+    ViewData["ActiveNav"] = "admin-users";
+
+    const string pillOn = "bg-[#0a0a0a] text-white border-[#0a0a0a]";
+    const string pillOff = "bg-white text-neutral-600 border-neutral-200 hover:text-[#0a0a0a] hover:border-neutral-300";
+}
+
+<div class="w-full space-y-6">
+
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-[#0a0a0a]">Utilisateurs</h1>
+            <p class="text-sm text-neutral-500 font-light mt-0.5">
+                Comptes, rôles et blocages. E-mail et téléphone sont masqués ici, complets seulement sur la fiche.
+            </p>
+        </div>
+        <form asp-action="Index" method="get" class="w-full sm:w-80">
+            <input type="hidden" name="filter" value="@Model.Filter" />
+            <label for="q" class="sr-only">Rechercher</label>
+            <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="q" name="q" value="@Model.Search" maxlength="100" placeholder="Nom, pseudo, e-mail, téléphone…"
+                       class="nb-input nb-input--icon" />
+            </div>
+        </form>
+    </div>
+
+    <nav class="flex flex-wrap gap-2" aria-label="Filtrer les comptes">
+        @foreach (var f in AdminUserDisplay.Filters)
+        {
+            bool active = f.Key == Model.Filter;
+            <a asp-action="Index" asp-route-filter="@(f.Key == "all" ? null : f.Key)" asp-route-q="@Model.Search" aria-current="@(active ? "page" : null)"
+               class="px-3.5 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border transition @(active ? pillOn : pillOff)">
+                <i data-lucide="@f.Icon" class="w-4 h-4"></i><span>@f.Label</span>
+                <span class="text-xs font-semibold px-1.5 py-0.5 rounded-md @(active ? "bg-white/15" : "bg-neutral-100 text-neutral-500")">@Model.Counts.GetValueOrDefault(f.Key)</span>
+            </a>
+        }
+    </nav>
+
+    @if (Model.Items.Count == 0)
+    {
+        <section class="bg-white border border-neutral-200 rounded-3xl p-10 text-center">
+            <span class="w-14 h-14 rounded-2xl bg-neutral-100 text-neutral-500 inline-flex items-center justify-center mb-4">
+                <i data-lucide="user-search" class="w-7 h-7"></i>
+            </span>
+            <h2 class="text-base font-semibold text-[#0a0a0a]">Aucun compte trouvé</h2>
+            <p class="text-sm text-neutral-500 font-light mt-1">Essayez une autre recherche ou un autre filtre.</p>
+        </section>
+    }
+    else
+    {
+        <div class="bg-white border border-neutral-200 rounded-3xl overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-neutral-50 text-xs text-neutral-500 text-left">
+                        <tr>
+                            <th scope="col" class="px-5 py-3 font-medium">Compte</th>
+                            <th scope="col" class="px-5 py-3 font-medium hidden md:table-cell">Contact</th>
+                            <th scope="col" class="px-5 py-3 font-medium">Rôle</th>
+                            <th scope="col" class="px-5 py-3 font-medium hidden lg:table-cell">Véhicules</th>
+                            <th scope="col" class="px-5 py-3 font-medium hidden lg:table-cell">Dernière connexion</th>
+                            <th scope="col" class="px-5 py-3"><span class="sr-only">Ouvrir</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-neutral-100">
+                        @foreach (var u in Model.Items)
+                        {
+                            var role = AdminUserDisplay.Role(u.Role);
+                            <tr class="hover:bg-neutral-50 transition @(u.IsBlocked ? "bg-[#fef3f2]/40" : "")">
+                                <td class="px-5 py-3.5">
+                                    <a asp-action="Details" asp-route-id="@u.Id" class="font-medium text-[#0a0a0a] hover:underline underline-offset-2">@u.FullName</a>
+                                    @if (u.IsMe)
+                                    {
+                                        <span class="ms-1 text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-600">Vous</span>
+                                    }
+                                    <div class="text-xs text-neutral-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <span>@(u.Pseudo != null ? "@" + u.Pseudo : "sans pseudo")</span>
+                                        <span>· inscrit le @u.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                                        @if (u.IsBlocked)
+                                        {
+                                            <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-[#d92d20] text-white inline-flex items-center gap-1"><i data-lucide="ban" class="w-3 h-3"></i>Bloqué</span>
+                                        }
+                                        @if (u.IsLocked)
+                                        {
+                                            <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 inline-flex items-center gap-1"><i data-lucide="lock" class="w-3 h-3"></i>Verrouillé</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td class="px-5 py-3.5 hidden md:table-cell text-xs text-neutral-500">
+                                    <div>@u.EmailMasked</div>
+                                    <div class="mt-0.5">@u.PhoneMasked</div>
+                                </td>
+                                <td class="px-5 py-3.5">
+                                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border @role.Classes">@role.Label</span>
+                                </td>
+                                <td class="px-5 py-3.5 hidden lg:table-cell text-neutral-600">@u.VehicleCount</td>
+                                <td class="px-5 py-3.5 hidden lg:table-cell text-xs text-neutral-500">
+                                    @(u.LastLoginAt.HasValue ? u.LastLoginAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : "Jamais")
+                                </td>
+                                <td class="px-5 py-3.5 text-end">
+                                    <a asp-action="Details" asp-route-id="@u.Id" class="p-2 rounded-lg text-neutral-400 hover:text-[#0a0a0a] hover:bg-neutral-100 inline-flex transition" aria-label="Ouvrir la fiche de @u.FullName">
+                                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm" aria-label="Pagination">
+                <span class="text-neutral-500">Page @Model.Page sur @Model.TotalPages · @Model.TotalCount compte(s)</span>
+                <div class="flex gap-2">
+                    @if (Model.Page > 1)
+                    {
+                        <a asp-action="Index" asp-route-filter="@(Model.Filter == "all" ? null : Model.Filter)" asp-route-q="@Model.Search" asp-route-page="@(Model.Page - 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>Précédente
+                        </a>
+                    }
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <a asp-action="Index" asp-route-filter="@(Model.Filter == "all" ? null : Model.Filter)" asp-route-q="@Model.Search" asp-route-page="@(Model.Page + 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            Suivante<i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </a>
+                    }
+                </div>
+            </nav>
+        }
+    }
+</div>

@@ -1,0 +1,225 @@
+@model EzzitMustapha_MVC.Models.AdminUserDetailsViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    ViewData["Title"] = Model.FullName;
+    ViewData["ActiveNav"] = "admin-users";
+
+    var role = AdminUserDisplay.Role(Model.Role);
+    const string inputClass = "nb-input";
+    var stats = new (string Label, int Value, string Icon, bool Warn)[]
+    {
+        ("Véhicules (validés)", Model.VehicleCount, "car", false),
+        ("Alertes reçues", Model.AlertsReceived, "bell", false),
+        ("Publications", Model.PostCount, "file-text", false),
+        ("Commentaires", Model.CommentCount, "message-square", false),
+        ("Annonces en ligne", Model.ActiveListingCount, "store", false),
+        ("Signalements envoyés", Model.ReportsFiled, "flag", false),
+        ("Abus confirmés sur ses contenus", Model.ConfirmedReportsAgainst, "shield-alert", Model.ConfirmedReportsAgainst > 0)
+    };
+}
+
+<div class="w-full space-y-6">
+    <a asp-action="Index" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i><span>Retour aux utilisateurs</span>
+    </a>
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-4 min-w-0">
+            <span class="w-14 h-14 rounded-2xl bg-[#0a0a0a] text-white inline-flex items-center justify-center text-xl font-semibold uppercase shrink-0" aria-hidden="true">
+                @(Model.FullName.Trim().Length > 0 ? Model.FullName.Trim().Substring(0, 1) : "?")
+            </span>
+            <div class="min-w-0">
+                <h1 class="text-2xl font-semibold text-[#0a0a0a] truncate">@Model.FullName</h1>
+                <p class="text-sm text-neutral-500 font-light">@(Model.Pseudo != null ? "@" + Model.Pseudo : "Pas encore de pseudo") · inscrit le @Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <span class="text-xs font-medium px-2.5 py-1 rounded-full border @role.Classes">@role.Label</span>
+            @if (Model.IsBlocked)
+            {
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#d92d20] text-white inline-flex items-center gap-1"><i data-lucide="ban" class="w-3.5 h-3.5"></i>Bloqué</span>
+            }
+            @if (Model.IsLocked)
+            {
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 inline-flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i>Verrouillé</span>
+            }
+        </div>
+    </div>
+
+    @if (Model.IsBlocked)
+    {
+        <div class="bg-[#fef3f2] border border-[#fecdca] rounded-2xl px-4 py-3 text-sm text-[#b42318]">
+            <p class="font-medium flex items-center gap-2"><i data-lucide="ban" class="w-4 h-4"></i>Bloqué@(Model.BlockedAt.HasValue ? $" le {Model.BlockedAt.Value.ToLocalTime():dd/MM/yyyy à HH:mm}" : "")</p>
+            @if (!string.IsNullOrEmpty(Model.BlockedReason))
+            {
+                <p class="mt-1 whitespace-pre-line break-words">Motif : @Model.BlockedReason</p>
+            }
+        </div>
+    }
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ==================== INFORMATIONS ET ACTIVITÉ ==================== -->
+        <div class="lg:col-span-8 space-y-6 min-w-0">
+            <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6" aria-labelledby="infoTitle">
+                <h2 id="infoTitle" class="text-base font-semibold text-[#0a0a0a] mb-4">Informations</h2>
+                <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                    <div>
+                        <dt class="text-xs text-neutral-500">E-mail</dt>
+                        <dd class="mt-0.5 break-all">@(Model.Email ?? "—")
+                            <span class="ms-1 text-[11px] font-medium @(Model.EmailConfirmed ? "text-emerald-700" : "text-amber-700")">@(Model.EmailConfirmed ? "vérifié" : "non vérifié")</span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-neutral-500">Téléphone</dt>
+                        <dd class="mt-0.5">@(string.IsNullOrEmpty(Model.PhoneNumber) ? "—" : Model.PhoneNumber)
+                            <span class="ms-1 text-[11px] font-medium @(Model.PhoneConfirmed ? "text-emerald-700" : "text-amber-700")">@(Model.PhoneConfirmed ? "vérifié" : "non vérifié")</span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-neutral-500">Ville</dt>
+                        <dd class="mt-0.5">@(Model.City ?? "—")</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-neutral-500">Dernière connexion</dt>
+                        <dd class="mt-0.5">@(Model.LastLoginAt.HasValue ? Model.LastLoginAt.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm") : "Jamais")</dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6" aria-labelledby="activityTitle">
+                <h2 id="activityTitle" class="text-base font-semibold text-[#0a0a0a] mb-4">Activité</h2>
+                <dl class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                    @foreach (var s in stats)
+                    {
+                        <div class="p-3.5 rounded-2xl border @(s.Warn ? "bg-[#fef3f2] border-[#fecdca]" : "bg-neutral-50 border-neutral-200/80")">
+                            <dt class="text-xs text-neutral-500 flex items-center gap-1.5"><i data-lucide="@s.Icon" class="w-3.5 h-3.5"></i>@s.Label</dt>
+                            <dd class="font-semibold text-lg mt-1 @(s.Warn ? "text-[#d92d20]" : "text-[#0a0a0a]")">
+                                @s.Value@(s.Icon == "car" ? $" ({Model.VerifiedVehicleCount})" : "")
+                            </dd>
+                        </div>
+                    }
+                </dl>
+            </section>
+
+            <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6" aria-labelledby="historyTitle">
+                <h2 id="historyTitle" class="text-base font-semibold text-[#0a0a0a] mb-4">Décisions de l'équipe</h2>
+                @if (Model.History.Count == 0)
+                {
+                    <p class="text-sm text-neutral-500 font-light">Aucune décision sur ce compte.</p>
+                }
+                else
+                {
+                    <ol class="space-y-3 text-sm">
+                        @foreach (var h in Model.History)
+                        {
+                            <li class="flex items-start justify-between gap-3">
+                                <span>
+                                    <span class="font-medium">@AdminUserDisplay.Action(h.Action)</span>
+                                    @if (!string.IsNullOrEmpty(h.Details))
+                                    {
+                                        <span class="text-neutral-500">(@h.Details)</span>
+                                    }
+                                    <span class="block text-xs text-neutral-500">par @h.StaffName</span>
+                                </span>
+                                <span class="text-xs text-neutral-400 whitespace-nowrap">@h.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                            </li>
+                        }
+                    </ol>
+                }
+            </section>
+        </div>
+
+        <!-- ==================== ACTIONS ==================== -->
+        <aside class="lg:col-span-4 space-y-6">
+            @if (Model.IsMe)
+            {
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 text-sm text-neutral-600 flex items-start gap-2.5">
+                    <i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
+                    <p>C'est votre compte : vous ne pouvez ni le bloquer ni changer votre rôle.</p>
+                </section>
+            }
+            else
+            {
+                <!-- Rôle -->
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3" aria-labelledby="roleTitle">
+                    <h2 id="roleTitle" class="text-base font-semibold text-[#0a0a0a]">Rôle</h2>
+                    @if (!Model.CanChangeRole)
+                    {
+                        <p class="text-sm text-neutral-500">Débloquez d'abord ce compte pour changer son rôle.</p>
+                    }
+                    else
+                    {
+                        <form asp-action="ChangeRole" asp-route-id="@Model.Id" method="post" class="space-y-3"
+                              data-confirm="Le nouveau rôle s'applique à la prochaine connexion de la personne ; un droit retiré s'applique tout de suite."
+                              data-confirm-title="Changer le rôle ?" data-confirm-ok="Changer" data-confirm-tone="neutral">
+                            <div class="space-y-2">
+                                @foreach (var r in AdminUserDisplay.Roles)
+                                {
+                                    <label class="flex items-center gap-2.5 px-3 py-2 rounded-xl border border-neutral-200 text-sm cursor-pointer hover:bg-neutral-50 has-[:checked]:border-[#0a0a0a] has-[:checked]:bg-neutral-50">
+                                        <input type="radio" name="role" value="@r" checked="@(Model.Role == r)" class="accent-[#0a0a0a]" />
+                                        <span>@AdminUserDisplay.Role(r).Label</span>
+                                    </label>
+                                }
+                            </div>
+                            @if (Model.IsLastAdmin)
+                            {
+                                <p class="text-xs text-amber-700">C'est le dernier Admin actif : il ne peut pas être rétrogradé.</p>
+                            }
+                            <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-100 inline-flex items-center justify-center gap-2 transition">
+                                <i data-lucide="shield" class="w-4 h-4"></i>Enregistrer le rôle
+                            </button>
+                        </form>
+                    }
+                </section>
+
+                <!-- Blocage -->
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3" aria-labelledby="blockTitle">
+                    <h2 id="blockTitle" class="text-base font-semibold text-[#0a0a0a]">Blocage</h2>
+                    @if (Model.IsBlocked)
+                    {
+                        <form asp-action="Unblock" asp-route-id="@Model.Id" method="post"
+                              data-confirm="La personne pourra de nouveau se connecter ; ses publications et annonces redeviennent visibles."
+                              data-confirm-title="Débloquer ce compte ?" data-confirm-ok="Débloquer" data-confirm-tone="neutral">
+                            <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] hover:bg-white hover:text-[#0a0a0a] inline-flex items-center justify-center gap-2 transition">
+                                <i data-lucide="unlock" class="w-4 h-4"></i>Débloquer le compte
+                            </button>
+                        </form>
+                    }
+                    else if (!Model.CanBlock)
+                    {
+                        <p class="text-sm text-neutral-500">Un Admin ne peut pas être bloqué : changez d'abord son rôle.</p>
+                    }
+                    else
+                    {
+                        <form asp-action="Block" asp-route-id="@Model.Id" method="post" class="space-y-3"
+                              data-confirm="La personne est déconnectée à sa prochaine action et ne peut plus se connecter. Ses publications et annonces sont masquées."
+                              data-confirm-title="Bloquer ce compte ?" data-confirm-ok="Bloquer" data-confirm-tone="danger">
+                            <div>
+                                <label for="blockReason" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Motif <span class="text-[#d92d20]" aria-hidden="true">*</span></label>
+                                <textarea id="blockReason" name="reason" rows="3" required minlength="@AdminUserDisplay.BlockReasonMinLength" maxlength="@AdminUserDisplay.BlockReasonMaxLength"
+                                          class="@inputClass resize-none" placeholder="Visible de l'équipe seulement"></textarea>
+                            </div>
+                            <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition bg-[#d92d20] text-white hover:bg-[#b42318]">
+                                <i data-lucide="ban" class="w-4 h-4"></i>Bloquer le compte
+                            </button>
+                        </form>
+                    }
+                </section>
+            }
+
+            @if (Model.IsLocked)
+            {
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3" aria-labelledby="lockTitle">
+                    <h2 id="lockTitle" class="text-base font-semibold text-[#0a0a0a]">Verrouillage</h2>
+                    <p class="text-sm text-neutral-500">Trop d'essais de mot de passe : verrouillé jusqu'au @Model.LockoutEnd!.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm").</p>
+                    <form asp-action="Unlock" asp-route-id="@Model.Id" method="post">
+                        <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-100 inline-flex items-center justify-center gap-2 transition">
+                            <i data-lucide="lock-open" class="w-4 h-4"></i>Déverrouiller
+                        </button>
+                    </form>
+                </section>
+            }
+        </aside>
+    </div>
+</div>

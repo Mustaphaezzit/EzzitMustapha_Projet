@@ -17,7 +17,7 @@
         (Key: "admin-dashboard",  Controller: "AdminDashboard", Action: "Index", Icon: "layout-dashboard", Label: "Tableau de bord",     Soon: false, AdminOnly: false),
         (Key: "admin-vehicles",   Controller: "AdminVehicles",  Action: "Index", Icon: "file-check",       Label: "Véhicules à valider", Soon: false, AdminOnly: false),
         (Key: "admin-moderation", Controller: "AdminModeration", Action: "Index", Icon: "shield-alert",    Label: "Modération",          Soon: false, AdminOnly: false),
-        (Key: "admin-users",      Controller: "",               Action: "",      Icon: "users",            Label: "Utilisateurs",        Soon: true,  AdminOnly: true)
+        (Key: "admin-users",      Controller: "AdminUsers",     Action: "Index", Icon: "users",            Label: "Utilisateurs",        Soon: false, AdminOnly: true)
     }.Where(i => !i.AdminOnly || isAdmin).ToArray();
 
     string NavClass(string key) => key == activeNav
@@ -77,6 +77,7 @@
     </style>
 
     @await RenderSectionAsync("Styles", required: false)
+    <link rel="stylesheet" href="~/css/forms.css" asp-append-version="true" />
 </head>
 <body class="font-sans min-h-screen bg-neutral-50 text-[#0a0a0a] antialiased">
 
@@ -255,5 +256,6 @@
 
     <partial name="_ToastContainer" />
     @await RenderSectionAsync("Scripts", required: false)
+    <script src="~/js/nb-select.js" defer asp-append-version="true"></script>
 </body>
 </html>

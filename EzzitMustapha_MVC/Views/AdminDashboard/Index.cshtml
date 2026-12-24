@@ -1,4 +1,4 @@
-@model EzzitMustapha_MVC.Models.AdminDashboardViewModel
+﻿@model EzzitMustapha_MVC.Models.AdminDashboardViewModel
 @using EzzitMustapha_MVC.Entities.Enums
 @{
     ViewData["Title"] = "Tableau de bord";
@@ -141,7 +141,10 @@
                         <dd class="font-semibold text-[#0a0a0a]">@Model.BlockedUserCount</dd>
                     </div>
                 </dl>
-                <p class="text-xs text-neutral-400 mt-4">La gestion des comptes arrive dans une prochaine étape.</p>
+                <a asp-controller="AdminUsers" asp-action="Index"
+                   class="mt-4 w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 hover:bg-neutral-100 inline-flex items-center justify-center gap-2 transition">
+                    <i data-lucide="users" class="w-4 h-4"></i>Gérer les utilisateurs
+                </a>
             </section>
         }
     </div>
