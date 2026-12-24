@@ -36,6 +36,7 @@
         }
     </script>
     @await RenderSectionAsync("Styles", required: false)
+    <link rel="stylesheet" href="~/css/forms.css" asp-append-version="true" />
 </head>
 <body class="font-sans min-h-screen flex flex-col bg-white text-[#0a0a0a] antialiased selection:bg-[#0a0a0a] selection:text-white overflow-x-clip">
 
@@ -201,5 +202,6 @@
 
     <partial name="_ToastContainer" />
     @await RenderSectionAsync("Scripts", required: false)
+    <script src="~/js/nb-select.js" defer asp-append-version="true"></script>
 </body>
 </html>

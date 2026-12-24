@@ -1,580 +1,580 @@
-﻿@model EzzitMustapha_MVC.Models.VehicleDetailsViewModel
-@using EzzitMustapha_MVC.Entities.Enums
-@{
-    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
-    ViewData["Title"] = $"{Model.Brand} {Model.Model}";
-    ViewData["ActiveNav"] = "vehicles";
-
-    bool hasQr = Model.Status == VerificationStatus.Verified && !string.IsNullOrEmpty(Model.QrToken);
-    var scanUrl = hasQr ? $"{Context.Request.Scheme}://{Context.Request.Host}/s/{Model.QrToken}" : "";
-    var submittedAt = Model.SubmittedAt?.ToLocalTime();
-    var verifiedAt = Model.VerifiedAt?.ToLocalTime();
-    bool submitted = Model.Status != VerificationStatus.NotSubmitted;
-    bool decided = Model.Status == VerificationStatus.Verified || Model.Status == VerificationStatus.Rejected;
-    bool hasQuietHours = Model.QuietHoursStart.HasValue && Model.QuietHoursEnd.HasValue;
-    var quietStart = Model.QuietHoursStart?.ToString("HH:mm") ?? "";
-    var quietEnd = Model.QuietHoursEnd?.ToString("HH:mm") ?? "";
-    var qrCreatedAt = Model.QrCreatedAt?.ToLocalTime();
-}
-
-<style>
-    @@media print {
-        body * { visibility: hidden !important; }
-        #sticker, #sticker * { visibility: visible !important; }
-        #sticker {
-            position: fixed;
-            left: 50%;
-            top: 15mm;
-            transform: translateX(-50%);
-            width: 65mm;
-            padding: 4mm !important;
-            border: 1.5px solid #000 !important;
-            border-radius: 5mm !important;
-            box-shadow: none !important;
-        }
-        #sticker #qrcodeContainer img { width: 42mm !important; height: 42mm !important; }
-        #sticker #qrcodeContainer canvas { display: none !important; }
-    }
-</style>
-
-<div class="w-full space-y-6">
-    <a asp-controller="Vehicles" asp-action="Index" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
-        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
-        <span>Retour à mes véhicules</span>
-    </a>
-
-    <!-- ==================== FICHE ==================== -->
-    <section class="w-full bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8 space-y-6" aria-labelledby="vehicleTitle">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-neutral-100">
-            <div class="min-w-0">
-                <h1 id="vehicleTitle" class="text-2xl font-semibold text-[#0a0a0a] break-words">
-                    @Model.Brand @Model.Model @(Model.Year.HasValue ? $"({Model.Year})" : "")
-                </h1>
-                <p class="text-sm text-neutral-500 font-light mt-0.5">Couleur : @Model.Color</p>
-            </div>
-
-            @switch (Model.Status)
-            {
-                case VerificationStatus.Verified:
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 self-start">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>Véhicule validé
-                    </span>
-                    break;
-                case VerificationStatus.Pending:
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 self-start">
-                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>Vérification en cours
-                    </span>
-                    break;
-                case VerificationStatus.Rejected:
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-[#fef3f2] text-[#d92d20] border border-[#fecdca] self-start">
-                        <span class="w-2 h-2 rounded-full bg-[#d92d20]"></span>Vérification refusée
-                    </span>
-                    break;
-                default:
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-neutral-100 text-neutral-600 border border-neutral-200 self-start">
-                        <span class="w-2 h-2 rounded-full bg-neutral-400"></span>Document manquant
-                    </span>
-                    break;
-            }
-        </div>
-
-        @if (Model.Status == VerificationStatus.Rejected && !string.IsNullOrEmpty(Model.RejectionReason))
-        {
-            <div class="bg-[#fef3f2] border border-[#fecdca] text-[#d92d20] rounded-2xl p-4 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4" role="alert">
-                <div>
-                    <p class="font-semibold mb-1">Motif du refus :</p>
-                    <p class="font-light">@Model.RejectionReason</p>
-                </div>
-                <a asp-controller="Vehicles" asp-action="Resubmit" asp-route-id="@Model.Id"
-                   class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-[#0a0a0a] hover:bg-neutral-800 inline-flex items-center justify-center gap-2 transition">
-                    <i data-lucide="upload" class="w-4 h-4"></i>Envoyer un nouveau document
-                </a>
-            </div>
-        }
-
-        <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 text-sm">
-            <div class="p-4 rounded-2xl bg-neutral-50 border border-neutral-200/80">
-                <dt class="text-xs text-neutral-400 mb-1 flex items-center gap-1.5"><i data-lucide="lock" class="w-3 h-3"></i>Plaque d'immatriculation (privée)</dt>
-                <dd dir="ltr" class="font-mono font-semibold text-base text-[#0a0a0a]">@Model.LicensePlate</dd>
-            </div>
-
-            <div class="p-4 rounded-2xl bg-neutral-50 border border-neutral-200/80">
-                <dt class="text-xs text-neutral-400 mb-1">Carte grise</dt>
-                <dd class="font-medium text-[#0a0a0a]">
-                    @(submittedAt.HasValue ? $"Envoyée le {submittedAt.Value:dd/MM/yyyy à HH:mm}" : "Non soumise")
-                </dd>
-            </div>
-
-            <div class="p-4 rounded-2xl bg-neutral-50 border border-neutral-200/80">
-                <dt class="text-xs text-neutral-400 mb-1">Alertes anonymes</dt>
-                <dd class="font-medium text-[#0a0a0a]">@(Model.IsAlertsEnabled ? "Activées" : "En pause")</dd>
-                @if (Model.IsAlertsEnabled && hasQuietHours)
-                {
-                    <dd class="text-xs text-neutral-500 mt-0.5 flex items-center gap-1"><i data-lucide="moon" class="w-3 h-3"></i>Silencieux de @quietStart à @quietEnd</dd>
-                }
-            </div>
-        </dl>
-    </section>
-
-    <!-- ==================== SUIVI DE LA VÉRIFICATION ==================== -->
-    <section class="w-full bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8" aria-labelledby="trackTitle">
-        <h2 id="trackTitle" class="text-base font-semibold text-[#0a0a0a] mb-6">Suivi de la vérification</h2>
-
-        <ol class="relative ps-10 list-none m-0">
-            <li class="relative pb-8">
-                <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full @(submitted ? "bg-[#0a0a0a] text-white" : "border-2 border-neutral-300 bg-white") inline-flex items-center justify-center" aria-hidden="true">
-                    @if (submitted) { <i data-lucide="check" class="w-3.5 h-3.5"></i> }
-                </span>
-                <span class="absolute -start-7 top-8 -bottom-0.5 w-px @(submitted ? "bg-[#0a0a0a]" : "bg-neutral-200")" aria-hidden="true"></span>
-                <h3 class="text-sm font-semibold text-[#0a0a0a]">Carte grise reçue</h3>
-                <p class="text-sm text-neutral-500 font-light mt-0.5">
-                    @(submittedAt.HasValue ? $"Le {submittedAt.Value:dd/MM/yyyy à HH:mm}" : "Aucun document envoyé pour le moment.")
-                </p>
-            </li>
-
-            <li class="relative pb-8">
-                <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full @(decided ? "bg-[#0a0a0a] text-white" : Model.Status == VerificationStatus.Pending ? "border-2 border-amber-500 bg-white" : "border-2 border-neutral-300 bg-white") inline-flex items-center justify-center" aria-hidden="true">
-                    @if (decided) { <i data-lucide="check" class="w-3.5 h-3.5"></i> }
-                    else if (Model.Status == VerificationStatus.Pending) { <span class="w-2 h-2 rounded-full bg-amber-500"></span> }
-                </span>
-                <span class="absolute -start-7 top-8 -bottom-0.5 w-px @(decided ? "bg-[#0a0a0a]" : "bg-neutral-200")" aria-hidden="true"></span>
-                <h3 class="text-sm font-semibold text-[#0a0a0a]">Examen par l'équipe Nbehni</h3>
-                <p class="text-sm text-neutral-500 font-light mt-0.5">
-                    @(Model.Status == VerificationStatus.Pending ? "En cours. Vous serez prévenu par e-mail dès la décision." : decided ? "Terminé." : "En attente de votre document.")
-                </p>
-            </li>
-
-            <li class="relative">
-                <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full @(Model.Status == VerificationStatus.Verified ? "bg-emerald-600 text-white" : Model.Status == VerificationStatus.Rejected ? "bg-[#d92d20] text-white" : "border-2 border-neutral-300 bg-white") inline-flex items-center justify-center" aria-hidden="true">
-                    @if (Model.Status == VerificationStatus.Verified) { <i data-lucide="check" class="w-3.5 h-3.5"></i> }
-                    else if (Model.Status == VerificationStatus.Rejected) { <i data-lucide="x" class="w-3.5 h-3.5"></i> }
-                </span>
-                <h3 class="text-sm font-semibold text-[#0a0a0a]">
-                    @(Model.Status == VerificationStatus.Verified ? "Véhicule validé" : Model.Status == VerificationStatus.Rejected ? "Véhicule refusé" : "Décision")
-                </h3>
-                <p class="text-sm text-neutral-500 font-light mt-0.5">
-                    @if (Model.Status == VerificationStatus.Verified)
-                    {
-                        <text>@(verifiedAt.HasValue ? $"Validé le {verifiedAt.Value:dd/MM/yyyy}. Votre QR Code est disponible ci-dessous." : "Votre QR Code est disponible ci-dessous.")</text>
-                    }
-                    else if (Model.Status == VerificationStatus.Rejected)
-                    {
-                        <text>Consultez le motif ci-dessus, puis envoyez un nouveau document.</text>
-                    }
-                    else
-                    {
-                        <text>Vous serez informé ici et par e-mail.</text>
-                    }
-                </p>
-            </li>
-        </ol>
-    </section>
-
-    <!-- ==================== VIGNETTE QR CODE COMPACTE ==================== -->
-    @if (hasQr)
-    {
-        <section id="qrSection"
-                 data-scan-url="@scanUrl"
-                 data-name="@Model.Brand @Model.Model"
-                 data-logo-url="@Url.Content("~/images/logo/logo.svg")"
-                 class="w-full bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8" aria-labelledby="qrTitle">
-            <div class="flex flex-col lg:flex-row items-center justify-between gap-8">
-                <div class="space-y-3 max-w-xl w-full">
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-100 text-xs font-semibold text-[#0a0a0a]">
-                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
-                        <span>Format macaron pare-brise (6,5 × 7,8 cm)</span>
-                    </div>
-                    <h2 id="qrTitle" class="text-xl font-semibold text-[#0a0a0a]">Votre vignette Nbehni est prête</h2>
-                    <p class="text-sm text-neutral-500 font-light leading-relaxed">
-                        Téléchargez ou imprimez ce macaron compact (Darija &amp; Français) et collez-le dans le coin inférieur du pare-brise, côté passager. Discret à l'intérieur, parfaitement lisible de l'extérieur.
-                    </p>
-
-                    <div class="flex items-center gap-2">
-                        <div class="flex-1 min-w-0 p-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-mono text-neutral-600 truncate" dir="ltr" title="@scanUrl">@scanUrl</div>
-                        <button type="button" id="copyLinkBtn"
-                                class="shrink-0 p-3 rounded-xl border border-neutral-200 text-neutral-600 hover:text-[#0a0a0a] hover:border-[#0a0a0a] transition"
-                                aria-label="Copier le lien" title="Copier le lien">
-                            <i data-lucide="copy" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-
-                    <div class="pt-2 flex flex-wrap items-center gap-3">
-                        <button type="button" id="downloadQrBtn"
-                                class="px-5 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
-                            <i data-lucide="download" class="w-4 h-4"></i>
-                            <span>Télécharger la vignette (PNG)</span>
-                        </button>
-                        <button type="button" id="printQrBtn"
-                                class="px-5 py-3 text-sm font-medium text-[#0a0a0a] bg-white border border-neutral-300 rounded-xl inline-flex items-center gap-2 hover:bg-neutral-50 transition">
-                            <i data-lucide="printer" class="w-4 h-4"></i>
-                            <span>Imprimer (6,5 cm)</span>
-                        </button>
-                        <a href="@scanUrl" target="_blank" rel="noopener"
-                           class="px-5 py-3 text-sm font-medium text-neutral-600 hover:text-[#0a0a0a] rounded-xl hover:bg-neutral-100 inline-flex items-center gap-2 transition">
-                            <i data-lucide="external-link" class="w-4 h-4"></i>
-                            <span>Tester la page de scan</span>
-                        </a>
-                    </div>
-
-                    <!-- Régénération : en cas de vignette perdue, volée ou abîmée -->
-                    <div class="pt-4 mt-2 border-t border-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <p class="text-xs text-neutral-500">
-                            @(qrCreatedAt.HasValue ? $"QR Code créé le {qrCreatedAt.Value:dd/MM/yyyy}. " : "")Vignette perdue, volée ou abîmée ? Créez-en une nouvelle.
-                        </p>
-                        <form asp-controller="Vehicles" asp-action="RegenerateQr" asp-route-id="@Model.Id" method="post" class="shrink-0"
-                              data-confirm="L'ancienne vignette cessera immédiatement de fonctionner : toute personne qui la scanne verra une page neutre. Vous devrez imprimer et coller la nouvelle."
-                              data-confirm-title="Régénérer le QR Code ?"
-                              data-confirm-ok="Oui, régénérer"
-                              data-confirm-tone="danger">
-                            <button type="submit"
-                                    class="px-4 py-2.5 text-xs font-medium text-neutral-700 border border-neutral-300 rounded-xl inline-flex items-center gap-2 hover:border-[#0a0a0a] hover:text-[#0a0a0a] transition disabled:opacity-60">
-                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>Régénérer le QR Code
-                            </button>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- Aperçu compact du macaron pare-brise -->
-                <div id="sticker" class="shrink-0 bg-white border-[2px] border-[#0a0a0a] rounded-2xl p-4 text-center w-56 shadow-xs">
-                    <div class="flex items-center justify-center mb-2.5">
-                        <img src="~/images/logo/logo.svg" alt="NBEHNI" class="h-5 w-auto object-contain" asp-append-version="true" />
-                    </div>
-
-                    <div id="qrcodeContainer" class="bg-white p-2 rounded-xl border border-neutral-200 inline-flex items-center justify-center mx-auto"></div>
-
-                    <div class="mt-2.5 space-y-1.5 text-center">
-                        <!-- Darija Marocaine -->
-                        <div dir="rtl" lang="ar-MA" class="pb-1.5 border-b border-neutral-100">
-                            <p class="text-[11px] font-bold text-[#0a0a0a] leading-snug">كاين شي مشكل؟</p>
-                            <p class="text-[10px] text-neutral-600 leading-tight">سكاني باش تعلم مولاها</p>
-                        </div>
-
-                        <!-- Français -->
-                        <div lang="fr">
-                            <p class="text-[10px] font-semibold text-[#0a0a0a] leading-snug">Un souci avec ce véhicule ?</p>
-                            <p class="text-[9.5px] text-neutral-500 leading-tight">Scannez pour prévenir le conducteur</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-    }
-
-    <!-- ==================== RÉGLAGES DES ALERTES ==================== -->
-    <section class="w-full bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8" aria-labelledby="settingsTitle">
-        <h2 id="settingsTitle" class="text-base font-semibold text-[#0a0a0a] mb-1">Réglages des alertes</h2>
-        <p class="text-sm text-neutral-500 font-light mb-6">Choisissez quand les personnes qui scannent votre QR Code peuvent vous prévenir.</p>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-
-            <!-- Activer / mettre en pause -->
-            <div class="p-5 rounded-2xl bg-neutral-50 border border-neutral-200/80 flex items-start justify-between gap-4">
-                <div>
-                    <h3 class="text-sm font-semibold text-[#0a0a0a] flex items-center gap-2">
-                        <i data-lucide="@(Model.IsAlertsEnabled ? "bell" : "bell-off")" class="w-4 h-4"></i>Alertes anonymes
-                    </h3>
-                    <p id="alertsHelp" class="text-xs text-neutral-500 mt-1 leading-relaxed">
-                        @(Model.IsAlertsEnabled
-                            ? "Activées : une personne qui scanne votre vignette peut vous envoyer une alerte."
-                            : "En pause : votre QR Code affiche « Ce code n'est plus actif » et aucune alerte ne peut être envoyée.")
-                    </p>
-                </div>
-                <form asp-controller="Vehicles" asp-action="SetAlertsEnabled" asp-route-id="@Model.Id" method="post" class="shrink-0">
-                    <input type="hidden" name="enabled" value="@(Model.IsAlertsEnabled ? "false" : "true")" />
-                    <button type="submit" role="switch" aria-checked="@(Model.IsAlertsEnabled ? "true" : "false")" aria-describedby="alertsHelp"
-                            aria-label="@(Model.IsAlertsEnabled ? "Mettre les alertes en pause" : "Activer les alertes")"
-                            class="relative inline-flex h-7 w-12 items-center rounded-full transition @(Model.IsAlertsEnabled ? "bg-emerald-600" : "bg-neutral-300")">
-                        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition @(Model.IsAlertsEnabled ? "translate-x-6" : "translate-x-1")"></span>
-                    </button>
-                    <span class="block text-[11px] font-medium text-center mt-1 @(Model.IsAlertsEnabled ? "text-emerald-700" : "text-neutral-500")">
-                        @(Model.IsAlertsEnabled ? "Activées" : "En pause")
-                    </span>
-                </form>
-            </div>
-
-            <!-- Heures silencieuses -->
-            <div class="p-5 rounded-2xl bg-neutral-50 border border-neutral-200/80">
-                <h3 class="text-sm font-semibold text-[#0a0a0a] flex items-center gap-2">
-                    <i data-lucide="moon" class="w-4 h-4"></i>Heures silencieuses
-                </h3>
-                <p class="text-xs text-neutral-500 mt-1 leading-relaxed">
-                    @(hasQuietHours
-                        ? $"Actives de {quietStart} à {quietEnd} : pas d'e-mail pendant cette plage, sauf pour une alerte critique. Les alertes restent visibles dans votre espace."
-                        : "Aucune plage définie. Exemple : de 22:00 à 07:00 pour ne pas être dérangé la nuit.")
-                </p>
-
-                <form asp-controller="Vehicles" asp-action="SetQuietHours" asp-route-id="@Model.Id" method="post" class="mt-4">
-                    <div class="flex flex-wrap items-end gap-3">
-                        <div>
-                            <label for="quietHoursStart" class="block text-[11px] font-semibold text-neutral-600 mb-1">De</label>
-                            <input type="time" id="quietHoursStart" name="quietHoursStart" value="@quietStart" required
-                                   class="px-3 py-2 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-none focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5 transition" />
-                        </div>
-                        <div>
-                            <label for="quietHoursEnd" class="block text-[11px] font-semibold text-neutral-600 mb-1">À</label>
-                            <input type="time" id="quietHoursEnd" name="quietHoursEnd" value="@quietEnd" required
-                                   class="px-3 py-2 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-none focus:border-[#0a0a0a] focus:ring-4 focus:ring-black/5 transition" />
-                        </div>
-                        <button type="submit"
-                                class="px-4 py-2 text-sm font-medium text-white bg-[#0a0a0a] rounded-xl hover:bg-neutral-800 transition">
-                            Enregistrer
-                        </button>
-                    </div>
-                </form>
-
-                @if (hasQuietHours)
-                {
-                    <form asp-controller="Vehicles" asp-action="SetQuietHours" asp-route-id="@Model.Id" method="post" class="mt-2">
-                        <input type="hidden" name="clear" value="true" />
-                        <button type="submit" class="text-xs font-medium text-neutral-500 hover:text-[#d92d20] underline underline-offset-4 transition">
-                            Désactiver les heures silencieuses
-                        </button>
-                    </form>
-                }
-            </div>
-        </div>
-    </section>
-
-    <!-- ==================== SUPPRESSION ==================== -->
-    <section class="w-full bg-white border border-[#fecdca] rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="deleteTitle">
-        <div>
-            <h2 id="deleteTitle" class="text-base font-semibold text-[#d92d20] flex items-center gap-2">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>Supprimer ce véhicule
-            </h2>
-            <p class="text-sm text-neutral-500 font-light mt-1">
-                Le véhicule disparaît de votre liste et son QR Code cesse de fonctionner. Vous pourrez l'ajouter de nouveau plus tard.
-            </p>
-        </div>
-        <form asp-controller="Vehicles" asp-action="Delete" asp-route-id="@Model.Id" method="post" class="shrink-0"
-              data-confirm="Le véhicule sera retiré de votre liste, son QR Code cessera immédiatement de fonctionner et une carte grise en attente sera supprimée."
-              data-confirm-title="Supprimer @Model.Brand @Model.Model ?"
-              data-confirm-ok="Oui, supprimer"
-              data-confirm-tone="danger">
-            <button type="submit"
-                    class="px-4 py-2.5 text-sm font-medium text-[#d92d20] bg-white border border-[#fecdca] rounded-xl inline-flex items-center gap-2 hover:bg-[#fef3f2] transition disabled:opacity-60">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>Supprimer
-            </button>
-        </form>
-    </section>
-</div>
-
-@section Scripts {
-    @if (hasQr)
-    {
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-        <script>
-            (function () {
-                const section = document.getElementById('qrSection');
-                const preview = document.getElementById('qrcodeContainer');
-                if (!section || !preview || !window.QRCode) return;
-
-                const scanUrl = section.dataset.scanUrl;
-                const name = section.dataset.name || 'vehicule';
-                const logoUrl = section.dataset.logoUrl;
-
-                new QRCode(preview, {
-                    text: scanUrl,
-                    width: 148,
-                    height: 148,
-                    colorDark: '#0a0a0a',
-                    colorLight: '#ffffff',
-                    correctLevel: QRCode.CorrectLevel.H
-                });
-
-                function drawRoundedRect(ctx, x, y, w, h, r) {
-                    ctx.beginPath();
-                    ctx.moveTo(x + r, y);
-                    ctx.lineTo(x + w - r, y);
-                    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-                    ctx.lineTo(x + w, y + h - r);
-                    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-                    ctx.lineTo(x + r, y + h);
-                    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-                    ctx.lineTo(x, y + r);
-                    ctx.quadraticCurveTo(x, y, x + r, y);
-                    ctx.closePath();
-                }
-
-                function loadLogoImage(src) {
-                    return new Promise(function (resolve) {
-                        if (!src) { resolve(null); return; }
-                        const img = new Image();
-                        img.crossOrigin = 'anonymous';
-                        img.onload = function () { resolve(img); };
-                        img.onerror = function () { resolve(null); };
-                        img.src = src;
-                    });
-                }
-
-                // Génère un macaron pare-brise compact et haute densité (680 x 820 px -> 6,5 x 7,8 cm à 300 DPI)
-                async function buildStickerPng() {
-                    const qrSize = 400;
-                    const tmp = document.createElement('div');
-                    tmp.style.position = 'fixed';
-                    tmp.style.left = '-9999px';
-                    document.body.appendChild(tmp);
-
-                    new QRCode(tmp, {
-                        text: scanUrl,
-                        width: qrSize,
-                        height: qrSize,
-                        colorDark: '#0a0a0a',
-                        colorLight: '#ffffff',
-                        correctLevel: QRCode.CorrectLevel.H
-                    });
-
-                    const qrCanvas = tmp.querySelector('canvas');
-                    if (!qrCanvas) {
-                        document.body.removeChild(tmp);
-                        return null;
-                    }
-
-                    const W = 680;
-                    const H = 820;
-                    const margin = 20;
-                    const cardX = margin;
-                    const cardY = margin;
-                    const cardW = W - margin * 2;
-                    const cardH = H - margin * 2;
-
-                    const canvas = document.createElement('canvas');
-                    canvas.width = W;
-                    canvas.height = H;
-                    const ctx = canvas.getContext('2d');
-
-                    // Fond extérieur blanc
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(0, 0, W, H);
-
-                    // Cadre macaron compact avec bordure noire nette
-                    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 44);
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fill();
-                    ctx.lineWidth = 6;
-                    ctx.strokeStyle = '#0a0a0a';
-                    ctx.stroke();
-
-                    // En-tête : Logo Nbehni compact
-                    const logoImg = await loadLogoImage(logoUrl);
-                    const headerCenterY = cardY + 62;
-
-                    if (logoImg && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
-                        const targetH = 44;
-                        const targetW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * targetH);
-                        ctx.drawImage(logoImg, (W - targetW) / 2, headerCenterY - targetH / 2, targetW, targetH);
-                    } else {
-                        ctx.fillStyle = '#0a0a0a';
-                        ctx.font = '700 32px Poppins, system-ui, -apple-system, sans-serif';
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillText('NBEHNI', W / 2, headerCenterY);
-                    }
-
-                    // Encadré serré autour du QR Code
-                    const boxPad = 24;
-                    const boxSize = qrSize + boxPad * 2;
-                    const boxX = (W - boxSize) / 2;
-                    const boxY = cardY + 108;
-
-                    drawRoundedRect(ctx, boxX, boxY, boxSize, boxSize, 28);
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fill();
-                    ctx.lineWidth = 2.5;
-                    ctx.strokeStyle = '#e5e5e5';
-                    ctx.stroke();
-
-                    ctx.drawImage(qrCanvas, boxX + boxPad, boxY + boxPad, qrSize, qrSize);
-
-                    // Zone de texte bilingue resserrée (Darija + Français)
-                    let y = boxY + boxSize + 46;
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'alphabetic';
-
-                    // 1. DARIJA MAROCAINE
-                    ctx.fillStyle = '#0a0a0a';
-                    ctx.font = '700 28px Tahoma, Arial, sans-serif';
-                    ctx.fillText('كاين شي مشكل؟', W / 2, y);
-                    y += 34;
-                    ctx.fillStyle = '#525252';
-                    ctx.font = '400 22px Tahoma, Arial, sans-serif';
-                    ctx.fillText('سكاني باش تعلم مولاها', W / 2, y);
-
-                    // Séparateur fin
-                    y += 20;
-                    ctx.beginPath();
-                    ctx.moveTo(cardX + 90, y);
-                    ctx.lineTo(cardX + cardW - 90, y);
-                    ctx.lineWidth = 1.5;
-                    ctx.strokeStyle = '#ececec';
-                    ctx.stroke();
-                    y += 32;
-
-                    // 2. FRANÇAIS
-                    ctx.fillStyle = '#0a0a0a';
-                    ctx.font = '600 24px Poppins, system-ui, -apple-system, sans-serif';
-                    ctx.fillText('Un souci avec ce véhicule ?', W / 2, y);
-                    y += 30;
-                    ctx.fillStyle = '#737373';
-                    ctx.font = '400 20px Poppins, system-ui, -apple-system, sans-serif';
-                    ctx.fillText('Scannez pour prévenir le conducteur', W / 2, y);
-
-                    let dataUrl = null;
-                    try {
-                        dataUrl = canvas.toDataURL('image/png');
-                    } catch (e) {
-                        dataUrl = null;
-                    }
-
-                    document.body.removeChild(tmp);
-                    return dataUrl;
-                }
-
-                function slug(text) {
-                    return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-                        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'vehicule';
-                }
-
-                document.getElementById('downloadQrBtn').addEventListener('click', async function () {
-                    const btn = this;
-                    btn.disabled = true;
-                    try {
-                        const dataUrl = await buildStickerPng();
-                        if (!dataUrl) {
-                            window.NbehniToast?.error('Téléchargement impossible sur ce navigateur.');
-                            return;
-                        }
-                        const a = document.createElement('a');
-                        a.href = dataUrl;
-                        a.download = 'nbehni-vignette-' + slug(name) + '.png';
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                        window.NbehniToast?.success('La vignette compacte (PNG) a été téléchargée.', 'Vignette téléchargée');
-                    } finally {
-                        btn.disabled = false;
-                    }
-                });
-
-                document.getElementById('printQrBtn').addEventListener('click', function () { window.print(); });
-
-                document.getElementById('copyLinkBtn').addEventListener('click', function () {
-                    function done() {
-                        window.NbehniToast?.success('Le lien de scan a été copié dans le presse-papiers.', 'Lien copié');
-                    }
-                    function fail() {
-                        window.NbehniToast?.error('Impossible de copier le lien.');
-                    }
-                    if (navigator.clipboard && window.isSecureContext) {
-                        navigator.clipboard.writeText(scanUrl).then(done, fail);
-                    } else {
-                        const ta = document.createElement('textarea');
-                        ta.value = scanUrl; ta.style.position = 'fixed'; ta.style.opacity = '0';
-                        document.body.appendChild(ta); ta.select();
-                        try { document.execCommand('copy'); done(); } catch (e) { fail(); }
-                        document.body.removeChild(ta);
-                    }
-                });
-            })();
-        </script>
-    }
+﻿@model EzzitMustapha_MVC.Models.VehicleDetailsViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = $"{Model.Brand} {Model.Model}";
+    ViewData["ActiveNav"] = "vehicles";
+
+    bool hasQr = Model.Status == VerificationStatus.Verified && !string.IsNullOrEmpty(Model.QrToken);
+    var scanUrl = hasQr ? $"{Context.Request.Scheme}://{Context.Request.Host}/s/{Model.QrToken}" : "";
+    var submittedAt = Model.SubmittedAt?.ToLocalTime();
+    var verifiedAt = Model.VerifiedAt?.ToLocalTime();
+    bool submitted = Model.Status != VerificationStatus.NotSubmitted;
+    bool decided = Model.Status == VerificationStatus.Verified || Model.Status == VerificationStatus.Rejected;
+    bool hasQuietHours = Model.QuietHoursStart.HasValue && Model.QuietHoursEnd.HasValue;
+    var quietStart = Model.QuietHoursStart?.ToString("HH:mm") ?? "";
+    var quietEnd = Model.QuietHoursEnd?.ToString("HH:mm") ?? "";
+    var qrCreatedAt = Model.QrCreatedAt?.ToLocalTime();
+}
+
+<style>
+    @@media print {
+        body * { visibility: hidden !important; }
+        #sticker, #sticker * { visibility: visible !important; }
+        #sticker {
+            position: fixed;
+            left: 50%;
+            top: 15mm;
+            transform: translateX(-50%);
+            width: 65mm;
+            padding: 4mm !important;
+            border: 1.5px solid #000 !important;
+            border-radius: 5mm !important;
+            box-shadow: none !important;
+        }
+        #sticker #qrcodeContainer img { width: 42mm !important; height: 42mm !important; }
+        #sticker #qrcodeContainer canvas { display: none !important; }
+    }
+</style>
+
+<div class="w-full space-y-6">
+    <a asp-controller="Vehicles" asp-action="Index" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+        <span>Retour à mes véhicules</span>
+    </a>
+
+    <!-- ==================== FICHE ==================== -->
+    <section class="w-full bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8 space-y-6" aria-labelledby="vehicleTitle">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-neutral-100">
+            <div class="min-w-0">
+                <h1 id="vehicleTitle" class="text-2xl font-semibold text-[#0a0a0a] break-words">
+                    @Model.Brand @Model.Model @(Model.Year.HasValue ? $"({Model.Year})" : "")
+                </h1>
+                <p class="text-sm text-neutral-500 font-light mt-0.5">Couleur : @Model.Color</p>
+            </div>
+
+            @switch (Model.Status)
+            {
+                case VerificationStatus.Verified:
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 self-start">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>Véhicule validé
+                    </span>
+                    break;
+                case VerificationStatus.Pending:
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 self-start">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>Vérification en cours
+                    </span>
+                    break;
+                case VerificationStatus.Rejected:
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-[#fef3f2] text-[#d92d20] border border-[#fecdca] self-start">
+                        <span class="w-2 h-2 rounded-full bg-[#d92d20]"></span>Vérification refusée
+                    </span>
+                    break;
+                default:
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-neutral-100 text-neutral-600 border border-neutral-200 self-start">
+                        <span class="w-2 h-2 rounded-full bg-neutral-400"></span>Document manquant
+                    </span>
+                    break;
+            }
+        </div>
+
+        @if (Model.Status == VerificationStatus.Rejected && !string.IsNullOrEmpty(Model.RejectionReason))
+        {
+            <div class="bg-[#fef3f2] border border-[#fecdca] text-[#d92d20] rounded-2xl p-4 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4" role="alert">
+                <div>
+                    <p class="font-semibold mb-1">Motif du refus :</p>
+                    <p class="font-light">@Model.RejectionReason</p>
+                </div>
+                <a asp-controller="Vehicles" asp-action="Resubmit" asp-route-id="@Model.Id"
+                   class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-[#0a0a0a] hover:bg-neutral-800 inline-flex items-center justify-center gap-2 transition">
+                    <i data-lucide="upload" class="w-4 h-4"></i>Envoyer un nouveau document
+                </a>
+            </div>
+        }
+
+        <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 text-sm">
+            <div class="p-4 rounded-2xl bg-neutral-50 border border-neutral-200/80">
+                <dt class="text-xs text-neutral-400 mb-1 flex items-center gap-1.5"><i data-lucide="lock" class="w-3 h-3"></i>Plaque d'immatriculation (privée)</dt>
+                <dd dir="ltr" class="font-mono font-semibold text-base text-[#0a0a0a]">@Model.LicensePlate</dd>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-neutral-50 border border-neutral-200/80">
+                <dt class="text-xs text-neutral-400 mb-1">Carte grise</dt>
+                <dd class="font-medium text-[#0a0a0a]">
+                    @(submittedAt.HasValue ? $"Envoyée le {submittedAt.Value:dd/MM/yyyy à HH:mm}" : "Non soumise")
+                </dd>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-neutral-50 border border-neutral-200/80">
+                <dt class="text-xs text-neutral-400 mb-1">Alertes anonymes</dt>
+                <dd class="font-medium text-[#0a0a0a]">@(Model.IsAlertsEnabled ? "Activées" : "En pause")</dd>
+                @if (Model.IsAlertsEnabled && hasQuietHours)
+                {
+                    <dd class="text-xs text-neutral-500 mt-0.5 flex items-center gap-1"><i data-lucide="moon" class="w-3 h-3"></i>Silencieux de @quietStart à @quietEnd</dd>
+                }
+            </div>
+        </dl>
+    </section>
+
+    <!-- ==================== SUIVI DE LA VÉRIFICATION ==================== -->
+    <section class="w-full bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8" aria-labelledby="trackTitle">
+        <h2 id="trackTitle" class="text-base font-semibold text-[#0a0a0a] mb-6">Suivi de la vérification</h2>
+
+        <ol class="relative ps-10 list-none m-0">
+            <li class="relative pb-8">
+                <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full @(submitted ? "bg-[#0a0a0a] text-white" : "border-2 border-neutral-300 bg-white") inline-flex items-center justify-center" aria-hidden="true">
+                    @if (submitted) { <i data-lucide="check" class="w-3.5 h-3.5"></i> }
+                </span>
+                <span class="absolute -start-7 top-8 -bottom-0.5 w-px @(submitted ? "bg-[#0a0a0a]" : "bg-neutral-200")" aria-hidden="true"></span>
+                <h3 class="text-sm font-semibold text-[#0a0a0a]">Carte grise reçue</h3>
+                <p class="text-sm text-neutral-500 font-light mt-0.5">
+                    @(submittedAt.HasValue ? $"Le {submittedAt.Value:dd/MM/yyyy à HH:mm}" : "Aucun document envoyé pour le moment.")
+                </p>
+            </li>
+
+            <li class="relative pb-8">
+                <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full @(decided ? "bg-[#0a0a0a] text-white" : Model.Status == VerificationStatus.Pending ? "border-2 border-amber-500 bg-white" : "border-2 border-neutral-300 bg-white") inline-flex items-center justify-center" aria-hidden="true">
+                    @if (decided) { <i data-lucide="check" class="w-3.5 h-3.5"></i> }
+                    else if (Model.Status == VerificationStatus.Pending) { <span class="w-2 h-2 rounded-full bg-amber-500"></span> }
+                </span>
+                <span class="absolute -start-7 top-8 -bottom-0.5 w-px @(decided ? "bg-[#0a0a0a]" : "bg-neutral-200")" aria-hidden="true"></span>
+                <h3 class="text-sm font-semibold text-[#0a0a0a]">Examen par l'équipe Nbehni</h3>
+                <p class="text-sm text-neutral-500 font-light mt-0.5">
+                    @(Model.Status == VerificationStatus.Pending ? "En cours. Vous serez prévenu par e-mail dès la décision." : decided ? "Terminé." : "En attente de votre document.")
+                </p>
+            </li>
+
+            <li class="relative">
+                <span class="absolute -start-10 top-0.5 w-6 h-6 rounded-full @(Model.Status == VerificationStatus.Verified ? "bg-emerald-600 text-white" : Model.Status == VerificationStatus.Rejected ? "bg-[#d92d20] text-white" : "border-2 border-neutral-300 bg-white") inline-flex items-center justify-center" aria-hidden="true">
+                    @if (Model.Status == VerificationStatus.Verified) { <i data-lucide="check" class="w-3.5 h-3.5"></i> }
+                    else if (Model.Status == VerificationStatus.Rejected) { <i data-lucide="x" class="w-3.5 h-3.5"></i> }
+                </span>
+                <h3 class="text-sm font-semibold text-[#0a0a0a]">
+                    @(Model.Status == VerificationStatus.Verified ? "Véhicule validé" : Model.Status == VerificationStatus.Rejected ? "Véhicule refusé" : "Décision")
+                </h3>
+                <p class="text-sm text-neutral-500 font-light mt-0.5">
+                    @if (Model.Status == VerificationStatus.Verified)
+                    {
+                        <text>@(verifiedAt.HasValue ? $"Validé le {verifiedAt.Value:dd/MM/yyyy}. Votre QR Code est disponible ci-dessous." : "Votre QR Code est disponible ci-dessous.")</text>
+                    }
+                    else if (Model.Status == VerificationStatus.Rejected)
+                    {
+                        <text>Consultez le motif ci-dessus, puis envoyez un nouveau document.</text>
+                    }
+                    else
+                    {
+                        <text>Vous serez informé ici et par e-mail.</text>
+                    }
+                </p>
+            </li>
+        </ol>
+    </section>
+
+    <!-- ==================== VIGNETTE QR CODE COMPACTE ==================== -->
+    @if (hasQr)
+    {
+        <section id="qrSection"
+                 data-scan-url="@scanUrl"
+                 data-name="@Model.Brand @Model.Model"
+                 data-logo-url="@Url.Content("~/images/logo/logo.svg")"
+                 class="w-full bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8" aria-labelledby="qrTitle">
+            <div class="flex flex-col lg:flex-row items-center justify-between gap-8">
+                <div class="space-y-3 max-w-xl w-full">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-100 text-xs font-semibold text-[#0a0a0a]">
+                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                        <span>Format macaron pare-brise (6,5 × 7,8 cm)</span>
+                    </div>
+                    <h2 id="qrTitle" class="text-xl font-semibold text-[#0a0a0a]">Votre vignette Nbehni est prête</h2>
+                    <p class="text-sm text-neutral-500 font-light leading-relaxed">
+                        Téléchargez ou imprimez ce macaron compact (Darija &amp; Français) et collez-le dans le coin inférieur du pare-brise, côté passager. Discret à l'intérieur, parfaitement lisible de l'extérieur.
+                    </p>
+
+                    <div class="flex items-center gap-2">
+                        <div class="flex-1 min-w-0 p-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-mono text-neutral-600 truncate" dir="ltr" title="@scanUrl">@scanUrl</div>
+                        <button type="button" id="copyLinkBtn"
+                                class="shrink-0 p-3 rounded-xl border border-neutral-200 text-neutral-600 hover:text-[#0a0a0a] hover:border-[#0a0a0a] transition"
+                                aria-label="Copier le lien" title="Copier le lien">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <div class="pt-2 flex flex-wrap items-center gap-3">
+                        <button type="button" id="downloadQrBtn"
+                                class="px-5 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition active:scale-[0.98]">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Télécharger la vignette (PNG)</span>
+                        </button>
+                        <button type="button" id="printQrBtn"
+                                class="px-5 py-3 text-sm font-medium text-[#0a0a0a] bg-white border border-neutral-300 rounded-xl inline-flex items-center gap-2 hover:bg-neutral-50 transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            <span>Imprimer (6,5 cm)</span>
+                        </button>
+                        <a href="@scanUrl" target="_blank" rel="noopener"
+                           class="px-5 py-3 text-sm font-medium text-neutral-600 hover:text-[#0a0a0a] rounded-xl hover:bg-neutral-100 inline-flex items-center gap-2 transition">
+                            <i data-lucide="external-link" class="w-4 h-4"></i>
+                            <span>Tester la page de scan</span>
+                        </a>
+                    </div>
+
+                    <!-- Régénération : en cas de vignette perdue, volée ou abîmée -->
+                    <div class="pt-4 mt-2 border-t border-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <p class="text-xs text-neutral-500">
+                            @(qrCreatedAt.HasValue ? $"QR Code créé le {qrCreatedAt.Value:dd/MM/yyyy}. " : "")Vignette perdue, volée ou abîmée ? Créez-en une nouvelle.
+                        </p>
+                        <form asp-controller="Vehicles" asp-action="RegenerateQr" asp-route-id="@Model.Id" method="post" class="shrink-0"
+                              data-confirm="L'ancienne vignette cessera immédiatement de fonctionner : toute personne qui la scanne verra une page neutre. Vous devrez imprimer et coller la nouvelle."
+                              data-confirm-title="Régénérer le QR Code ?"
+                              data-confirm-ok="Oui, régénérer"
+                              data-confirm-tone="danger">
+                            <button type="submit"
+                                    class="px-4 py-2.5 text-xs font-medium text-neutral-700 border border-neutral-300 rounded-xl inline-flex items-center gap-2 hover:border-[#0a0a0a] hover:text-[#0a0a0a] transition disabled:opacity-60">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>Régénérer le QR Code
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Aperçu compact du macaron pare-brise -->
+                <div id="sticker" class="shrink-0 bg-white border-[2px] border-[#0a0a0a] rounded-2xl p-4 text-center w-56 shadow-xs">
+                    <div class="flex items-center justify-center mb-2.5">
+                        <img src="~/images/logo/logo.svg" alt="NBEHNI" class="h-5 w-auto object-contain" asp-append-version="true" />
+                    </div>
+
+                    <div id="qrcodeContainer" class="bg-white p-2 rounded-xl border border-neutral-200 inline-flex items-center justify-center mx-auto"></div>
+
+                    <div class="mt-2.5 space-y-1.5 text-center">
+                        <!-- Darija Marocaine -->
+                        <div dir="rtl" lang="ar-MA" class="pb-1.5 border-b border-neutral-100">
+                            <p class="text-[11px] font-bold text-[#0a0a0a] leading-snug">كاين شي مشكل؟</p>
+                            <p class="text-[10px] text-neutral-600 leading-tight">سكاني باش تعلم مولاها</p>
+                        </div>
+
+                        <!-- Français -->
+                        <div lang="fr">
+                            <p class="text-[10px] font-semibold text-[#0a0a0a] leading-snug">Un souci avec ce véhicule ?</p>
+                            <p class="text-[9.5px] text-neutral-500 leading-tight">Scannez pour prévenir le conducteur</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+
+    <!-- ==================== RÉGLAGES DES ALERTES ==================== -->
+    <section class="w-full bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8" aria-labelledby="settingsTitle">
+        <h2 id="settingsTitle" class="text-base font-semibold text-[#0a0a0a] mb-1">Réglages des alertes</h2>
+        <p class="text-sm text-neutral-500 font-light mb-6">Choisissez quand les personnes qui scannent votre QR Code peuvent vous prévenir.</p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+            <!-- Activer / mettre en pause -->
+            <div class="p-5 rounded-2xl bg-neutral-50 border border-neutral-200/80 flex items-start justify-between gap-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-[#0a0a0a] flex items-center gap-2">
+                        <i data-lucide="@(Model.IsAlertsEnabled ? "bell" : "bell-off")" class="w-4 h-4"></i>Alertes anonymes
+                    </h3>
+                    <p id="alertsHelp" class="text-xs text-neutral-500 mt-1 leading-relaxed">
+                        @(Model.IsAlertsEnabled
+                            ? "Activées : une personne qui scanne votre vignette peut vous envoyer une alerte."
+                            : "En pause : votre QR Code affiche « Ce code n'est plus actif » et aucune alerte ne peut être envoyée.")
+                    </p>
+                </div>
+                <form asp-controller="Vehicles" asp-action="SetAlertsEnabled" asp-route-id="@Model.Id" method="post" class="shrink-0">
+                    <input type="hidden" name="enabled" value="@(Model.IsAlertsEnabled ? "false" : "true")" />
+                    <button type="submit" role="switch" aria-checked="@(Model.IsAlertsEnabled ? "true" : "false")" aria-describedby="alertsHelp"
+                            aria-label="@(Model.IsAlertsEnabled ? "Mettre les alertes en pause" : "Activer les alertes")"
+                            class="relative inline-flex h-7 w-12 items-center rounded-full transition @(Model.IsAlertsEnabled ? "bg-emerald-600" : "bg-neutral-300")">
+                        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition @(Model.IsAlertsEnabled ? "translate-x-6" : "translate-x-1")"></span>
+                    </button>
+                    <span class="block text-[11px] font-medium text-center mt-1 @(Model.IsAlertsEnabled ? "text-emerald-700" : "text-neutral-500")">
+                        @(Model.IsAlertsEnabled ? "Activées" : "En pause")
+                    </span>
+                </form>
+            </div>
+
+            <!-- Heures silencieuses -->
+            <div class="p-5 rounded-2xl bg-neutral-50 border border-neutral-200/80">
+                <h3 class="text-sm font-semibold text-[#0a0a0a] flex items-center gap-2">
+                    <i data-lucide="moon" class="w-4 h-4"></i>Heures silencieuses
+                </h3>
+                <p class="text-xs text-neutral-500 mt-1 leading-relaxed">
+                    @(hasQuietHours
+                        ? $"Actives de {quietStart} à {quietEnd} : pas d'e-mail pendant cette plage, sauf pour une alerte critique. Les alertes restent visibles dans votre espace."
+                        : "Aucune plage définie. Exemple : de 22:00 à 07:00 pour ne pas être dérangé la nuit.")
+                </p>
+
+                <form asp-controller="Vehicles" asp-action="SetQuietHours" asp-route-id="@Model.Id" method="post" class="mt-4">
+                    <div class="flex flex-wrap items-end gap-3">
+                        <div>
+                            <label for="quietHoursStart" class="block text-[11px] font-semibold text-neutral-600 mb-1">De</label>
+                            <input type="time" id="quietHoursStart" name="quietHoursStart" value="@quietStart" required
+                                   class="nb-input nb-input--auto" />
+                        </div>
+                        <div>
+                            <label for="quietHoursEnd" class="block text-[11px] font-semibold text-neutral-600 mb-1">À</label>
+                            <input type="time" id="quietHoursEnd" name="quietHoursEnd" value="@quietEnd" required
+                                   class="nb-input nb-input--auto" />
+                        </div>
+                        <button type="submit"
+                                class="px-4 py-2 text-sm font-medium text-white bg-[#0a0a0a] rounded-xl hover:bg-neutral-800 transition">
+                            Enregistrer
+                        </button>
+                    </div>
+                </form>
+
+                @if (hasQuietHours)
+                {
+                    <form asp-controller="Vehicles" asp-action="SetQuietHours" asp-route-id="@Model.Id" method="post" class="mt-2">
+                        <input type="hidden" name="clear" value="true" />
+                        <button type="submit" class="text-xs font-medium text-neutral-500 hover:text-[#d92d20] underline underline-offset-4 transition">
+                            Désactiver les heures silencieuses
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== SUPPRESSION ==================== -->
+    <section class="w-full bg-white border border-[#fecdca] rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="deleteTitle">
+        <div>
+            <h2 id="deleteTitle" class="text-base font-semibold text-[#d92d20] flex items-center gap-2">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>Supprimer ce véhicule
+            </h2>
+            <p class="text-sm text-neutral-500 font-light mt-1">
+                Le véhicule disparaît de votre liste et son QR Code cesse de fonctionner. Vous pourrez l'ajouter de nouveau plus tard.
+            </p>
+        </div>
+        <form asp-controller="Vehicles" asp-action="Delete" asp-route-id="@Model.Id" method="post" class="shrink-0"
+              data-confirm="Le véhicule sera retiré de votre liste, son QR Code cessera immédiatement de fonctionner et une carte grise en attente sera supprimée."
+              data-confirm-title="Supprimer @Model.Brand @Model.Model ?"
+              data-confirm-ok="Oui, supprimer"
+              data-confirm-tone="danger">
+            <button type="submit"
+                    class="px-4 py-2.5 text-sm font-medium text-[#d92d20] bg-white border border-[#fecdca] rounded-xl inline-flex items-center gap-2 hover:bg-[#fef3f2] transition disabled:opacity-60">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>Supprimer
+            </button>
+        </form>
+    </section>
+</div>
+
+@section Scripts {
+    @if (hasQr)
+    {
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+        <script>
+            (function () {
+                const section = document.getElementById('qrSection');
+                const preview = document.getElementById('qrcodeContainer');
+                if (!section || !preview || !window.QRCode) return;
+
+                const scanUrl = section.dataset.scanUrl;
+                const name = section.dataset.name || 'vehicule';
+                const logoUrl = section.dataset.logoUrl;
+
+                new QRCode(preview, {
+                    text: scanUrl,
+                    width: 148,
+                    height: 148,
+                    colorDark: '#0a0a0a',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+
+                function drawRoundedRect(ctx, x, y, w, h, r) {
+                    ctx.beginPath();
+                    ctx.moveTo(x + r, y);
+                    ctx.lineTo(x + w - r, y);
+                    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+                    ctx.lineTo(x + w, y + h - r);
+                    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                    ctx.lineTo(x + r, y + h);
+                    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+                    ctx.lineTo(x, y + r);
+                    ctx.quadraticCurveTo(x, y, x + r, y);
+                    ctx.closePath();
+                }
+
+                function loadLogoImage(src) {
+                    return new Promise(function (resolve) {
+                        if (!src) { resolve(null); return; }
+                        const img = new Image();
+                        img.crossOrigin = 'anonymous';
+                        img.onload = function () { resolve(img); };
+                        img.onerror = function () { resolve(null); };
+                        img.src = src;
+                    });
+                }
+
+                // Génère un macaron pare-brise compact et haute densité (680 x 820 px -> 6,5 x 7,8 cm à 300 DPI)
+                async function buildStickerPng() {
+                    const qrSize = 400;
+                    const tmp = document.createElement('div');
+                    tmp.style.position = 'fixed';
+                    tmp.style.left = '-9999px';
+                    document.body.appendChild(tmp);
+
+                    new QRCode(tmp, {
+                        text: scanUrl,
+                        width: qrSize,
+                        height: qrSize,
+                        colorDark: '#0a0a0a',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.H
+                    });
+
+                    const qrCanvas = tmp.querySelector('canvas');
+                    if (!qrCanvas) {
+                        document.body.removeChild(tmp);
+                        return null;
+                    }
+
+                    const W = 680;
+                    const H = 820;
+                    const margin = 20;
+                    const cardX = margin;
+                    const cardY = margin;
+                    const cardW = W - margin * 2;
+                    const cardH = H - margin * 2;
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = W;
+                    canvas.height = H;
+                    const ctx = canvas.getContext('2d');
+
+                    // Fond extérieur blanc
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, W, H);
+
+                    // Cadre macaron compact avec bordure noire nette
+                    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 44);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                    ctx.lineWidth = 6;
+                    ctx.strokeStyle = '#0a0a0a';
+                    ctx.stroke();
+
+                    // En-tête : Logo Nbehni compact
+                    const logoImg = await loadLogoImage(logoUrl);
+                    const headerCenterY = cardY + 62;
+
+                    if (logoImg && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
+                        const targetH = 44;
+                        const targetW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * targetH);
+                        ctx.drawImage(logoImg, (W - targetW) / 2, headerCenterY - targetH / 2, targetW, targetH);
+                    } else {
+                        ctx.fillStyle = '#0a0a0a';
+                        ctx.font = '700 32px Poppins, system-ui, -apple-system, sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('NBEHNI', W / 2, headerCenterY);
+                    }
+
+                    // Encadré serré autour du QR Code
+                    const boxPad = 24;
+                    const boxSize = qrSize + boxPad * 2;
+                    const boxX = (W - boxSize) / 2;
+                    const boxY = cardY + 108;
+
+                    drawRoundedRect(ctx, boxX, boxY, boxSize, boxSize, 28);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeStyle = '#e5e5e5';
+                    ctx.stroke();
+
+                    ctx.drawImage(qrCanvas, boxX + boxPad, boxY + boxPad, qrSize, qrSize);
+
+                    // Zone de texte bilingue resserrée (Darija + Français)
+                    let y = boxY + boxSize + 46;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'alphabetic';
+
+                    // 1. DARIJA MAROCAINE
+                    ctx.fillStyle = '#0a0a0a';
+                    ctx.font = '700 28px Tahoma, Arial, sans-serif';
+                    ctx.fillText('كاين شي مشكل؟', W / 2, y);
+                    y += 34;
+                    ctx.fillStyle = '#525252';
+                    ctx.font = '400 22px Tahoma, Arial, sans-serif';
+                    ctx.fillText('سكاني باش تعلم مولاها', W / 2, y);
+
+                    // Séparateur fin
+                    y += 20;
+                    ctx.beginPath();
+                    ctx.moveTo(cardX + 90, y);
+                    ctx.lineTo(cardX + cardW - 90, y);
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = '#ececec';
+                    ctx.stroke();
+                    y += 32;
+
+                    // 2. FRANÇAIS
+                    ctx.fillStyle = '#0a0a0a';
+                    ctx.font = '600 24px Poppins, system-ui, -apple-system, sans-serif';
+                    ctx.fillText('Un souci avec ce véhicule ?', W / 2, y);
+                    y += 30;
+                    ctx.fillStyle = '#737373';
+                    ctx.font = '400 20px Poppins, system-ui, -apple-system, sans-serif';
+                    ctx.fillText('Scannez pour prévenir le conducteur', W / 2, y);
+
+                    let dataUrl = null;
+                    try {
+                        dataUrl = canvas.toDataURL('image/png');
+                    } catch (e) {
+                        dataUrl = null;
+                    }
+
+                    document.body.removeChild(tmp);
+                    return dataUrl;
+                }
+
+                function slug(text) {
+                    return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'vehicule';
+                }
+
+                document.getElementById('downloadQrBtn').addEventListener('click', async function () {
+                    const btn = this;
+                    btn.disabled = true;
+                    try {
+                        const dataUrl = await buildStickerPng();
+                        if (!dataUrl) {
+                            window.NbehniToast?.error('Téléchargement impossible sur ce navigateur.');
+                            return;
+                        }
+                        const a = document.createElement('a');
+                        a.href = dataUrl;
+                        a.download = 'nbehni-vignette-' + slug(name) + '.png';
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        window.NbehniToast?.success('La vignette compacte (PNG) a été téléchargée.', 'Vignette téléchargée');
+                    } finally {
+                        btn.disabled = false;
+                    }
+                });
+
+                document.getElementById('printQrBtn').addEventListener('click', function () { window.print(); });
+
+                document.getElementById('copyLinkBtn').addEventListener('click', function () {
+                    function done() {
+                        window.NbehniToast?.success('Le lien de scan a été copié dans le presse-papiers.', 'Lien copié');
+                    }
+                    function fail() {
+                        window.NbehniToast?.error('Impossible de copier le lien.');
+                    }
+                    if (navigator.clipboard && window.isSecureContext) {
+                        navigator.clipboard.writeText(scanUrl).then(done, fail);
+                    } else {
+                        const ta = document.createElement('textarea');
+                        ta.value = scanUrl; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                        document.body.appendChild(ta); ta.select();
+                        try { document.execCommand('copy'); done(); } catch (e) { fail(); }
+                        document.body.removeChild(ta);
+                    }
+                });
+            })();
+        </script>
+    }
 }
