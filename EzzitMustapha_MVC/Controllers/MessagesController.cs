@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace EzzitMustapha_MVC.Controllers
 {
     // Messagerie de l'espace connecté : conversations où l'utilisateur est participant
-    // (propriétaire du véhicule, ou scanner qui a choisi d'envoyer avec son compte). Sinon 404.
+    // (propriétaire du véhicule, scanner qui a choisi d'envoyer avec son compte, acheteur ou vendeur d'une annonce). Sinon 404.
     public class MessagesController : OwnerBaseController
     {
         private const int PageSize = 20;
@@ -33,15 +33,19 @@ namespace EzzitMustapha_MVC.Controllers
             int me = user.Id;
             var now = DateTime.UtcNow;
 
-            // Pour le propriétaire, une conversation sans aucun message n'est qu'une alerte : on ne la liste pas
+            // Une conversation sans aucun message n'est listée que pour le scanner (pour le propriétaire ce n'est qu'une alerte,
+            // et une conversation d'annonce n'existe vraiment qu'à partir du premier message)
             var all = _conversations.ForParticipant(me)
-                .Where(c => c.Alert!.Vehicle.OwnerId != me || c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible));
+                .Where(c => c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible)
+                            || (c.Alert != null && c.Alert.Vehicle.OwnerId != me));
 
             var unreadMessages = _conversations.UnreadMessagesFor(me);
             var unread = all.Where(c => unreadMessages.Any(m => m.ConversationId == c.Id));
 
             var open = all.Where(c => !c.IsClosed && (c.ExpiresAt == null || c.ExpiresAt > now)
-                && c.Alert!.Status != AlertStatus.Spam && c.Alert.Status != AlertStatus.Blocked);
+                && (c.ListingId != null
+                    ? c.Listing!.ModerationStatus != ModerationStatus.Hidden && c.Listing.ModerationStatus != ModerationStatus.Removed
+                    : c.Alert!.Status != AlertStatus.Spam && c.Alert.Status != AlertStatus.Blocked));
 
             var query = all;
             if (filter == "unread") query = unread;
@@ -56,6 +60,7 @@ namespace EzzitMustapha_MVC.Controllers
                 .OrderByDescending(c => c.LastMessageAt ?? c.CreatedAt)
                 .Skip((page - 1) * PageSize)
                 .Take(PageSize)
+                // Champs nullables : une conversation d'annonce n'a pas d'alerte, et inversement
                 .Select(c => new
                 {
                     c.Id,
@@ -63,15 +68,21 @@ namespace EzzitMustapha_MVC.Controllers
                     c.IsClosed,
                     c.ExpiresAt,
                     Activity = c.LastMessageAt ?? c.CreatedAt,
-                    AlertStatus = c.Alert!.Status,
-                    c.Alert.Category,
-                    c.Alert.AiProcessedMessage,
-                    c.Alert.Vehicle.Brand,
-                    c.Alert.Vehicle.Model,
-                    OwnerId = c.Alert.Vehicle.OwnerId,
-                    ScannerName = c.Type == ConversationType.Private
+                    AlertStatus = c.Alert != null ? (AlertStatus?)c.Alert.Status : null,
+                    Category = c.Alert != null ? (AlertCategory?)c.Alert.Category : null,
+                    AiProcessedMessage = c.Alert != null ? c.Alert.AiProcessedMessage : null,
+                    Brand = c.Alert != null ? c.Alert.Vehicle.Brand : null,
+                    Model = c.Alert != null ? c.Alert.Vehicle.Model : null,
+                    OwnerId = c.Alert != null ? (int?)c.Alert.Vehicle.OwnerId : null,
+                    ScannerName = c.Type == ConversationType.Private && c.Alert != null
                         ? c.Participants.Where(p => p.UserId != c.Alert.Vehicle.OwnerId).Select(p => p.User.FullName).FirstOrDefault()
                         : null,
+                    c.ListingId,
+                    ListingTitle = c.Listing != null ? c.Listing.Title : null,
+                    SellerId = c.Listing != null ? (int?)c.Listing.SellerId : null,
+                    ListingRemoved = c.Listing != null
+                        && (c.Listing.ModerationStatus == ModerationStatus.Hidden || c.Listing.ModerationStatus == ModerationStatus.Removed),
+                    OtherPseudo = c.Participants.Where(p => p.UserId != me).Select(p => p.User.Pseudo).FirstOrDefault(),
                     Last = c.Messages
                         .Where(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible)
                         .OrderByDescending(m => m.Id)
@@ -84,9 +95,30 @@ namespace EzzitMustapha_MVC.Controllers
 
             var items = rows.Select(r =>
             {
+                // Marketplace : chacun voit l'autre par son pseudo ; « AmOwner » = je suis le vendeur
+                if (r.ListingId != null)
+                {
+                    var listingPreview = r.Last?.Content ?? "";
+                    return new ConversationListItem
+                    {
+                        Id = r.Id,
+                        IsListing = true,
+                        AmOwner = r.SellerId == me,
+                        CounterpartName = "@" + (r.OtherPseudo ?? "Membre"),
+                        VehicleName = r.ListingTitle ?? "",
+                        CategoryLabel = r.SellerId == me ? "Votre annonce" : "Annonce",
+                        CategoryIcon = "store",
+                        Preview = listingPreview.Length > 90 ? listingPreview.Substring(0, 90) + "…" : listingPreview,
+                        PreviewMine = r.Last is not null && r.Last.SenderUserId == me,
+                        LastActivity = r.Activity,
+                        Unread = unreadByConversation.GetValueOrDefault(r.Id),
+                        IsOpen = !r.IsClosed && !r.ListingRemoved
+                    };
+                }
+
                 bool amOwner = r.OwnerId == me;
-                var category = AlertDisplay.Category(r.Category);
-                var preview = r.Last?.Content ?? r.AiProcessedMessage;
+                var category = AlertDisplay.Category(r.Category ?? AlertCategory.Other);
+                var preview = r.Last?.Content ?? r.AiProcessedMessage ?? "";
                 return new ConversationListItem
                 {
                     Id = r.Id,
@@ -129,6 +161,8 @@ namespace EzzitMustapha_MVC.Controllers
             var conversation = _conversations.ForParticipant(user.Id).FirstOrDefault(c => c.Id == id);
             if (conversation is null) return NotFound();
 
+            if (conversation.ListingId != null) return ListingConversation(conversation, user.Id);
+
             var info = _myDb.VehicleAlerts
                 .Where(a => a.Id == conversation.AlertId)
                 .Select(a => new { a.Id, a.Status, a.Category, a.AiProcessedMessage, a.CreatedAt, a.Vehicle.Brand, a.Vehicle.Model, a.Vehicle.Color, a.Vehicle.OwnerId })
@@ -161,6 +195,51 @@ namespace EzzitMustapha_MVC.Controllers
             });
         }
 
+        // Conversation de la marketplace : l'annonce à droite, l'autre personne par son pseudo
+        private IActionResult ListingConversation(Conversation conversation, int me)
+        {
+            var listing = _myDb.Listings
+                .Where(l => l.Id == conversation.ListingId)
+                .Select(l => new
+                {
+                    l.Id, l.Title, l.Price, l.City, l.Category, l.SellerId, l.Status, l.ExpiresAt, l.IsDeleted,
+                    Removed = l.ModerationStatus == ModerationStatus.Hidden || l.ModerationStatus == ModerationStatus.Removed
+                })
+                .First();
+
+            var otherPseudo = _myDb.ConversationParticipants
+                .Where(p => p.ConversationId == conversation.Id && p.UserId != me)
+                .Select(p => p.User.Pseudo)
+                .FirstOrDefault() ?? "Membre";
+
+            string? state = listing.Removed ? "Retirée par la modération"
+                : listing.Status == ListingStatus.Sold ? "Vendue"
+                : listing.ExpiresAt <= DateTime.UtcNow ? "Expirée"
+                : null;
+
+            var messages = _conversations.LoadMessages(conversation.Id, me);
+            _conversations.MarkRead(conversation.Id, me, messages);
+
+            var category = MarketplaceDisplay.Category(listing.Category);
+            return View(new ConversationPageViewModel
+            {
+                Id = conversation.Id,
+                IsListing = true,
+                AmOwner = listing.SellerId == me,
+                CounterpartName = "@" + otherPseudo,
+                CategoryLabel = category.Label,
+                CategoryIcon = category.Icon,
+                ListingId = listing.Id,
+                ListingTitle = listing.Title,
+                ListingPrice = MarketplaceDisplay.Price(listing.Price),
+                ListingCity = listing.City,
+                ListingState = state,
+                ListingVisible = state == null,
+                IsOpen = _conversations.IsOpenNow(conversation),
+                Messages = messages
+            });
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Reply(int id, string? message)
@@ -171,7 +250,7 @@ namespace EzzitMustapha_MVC.Controllers
             var conversation = _conversations.ForParticipant(user.Id).FirstOrDefault(c => c.Id == id);
             if (conversation is null) return NotFound();
 
-            if (!ConversationService.IsOpen(conversation, _conversations.AlertStatusOf(conversation)))
+            if (!_conversations.IsOpenNow(conversation))
             {
                 this.ToastError("Cette conversation est terminée : vous ne pouvez plus répondre.");
                 return RedirectToAction(nameof(Conversation), new { id });
@@ -240,7 +319,7 @@ namespace EzzitMustapha_MVC.Controllers
             var messages = _conversations.LoadMessages(conversation.Id, user.Id, after);
             _conversations.MarkRead(conversation.Id, user.Id, messages);
 
-            return Json(new { open = ConversationService.IsOpen(conversation, _conversations.AlertStatusOf(conversation)), messages });
+            return Json(new { open = _conversations.IsOpenNow(conversation), messages });
         }
     }
 }

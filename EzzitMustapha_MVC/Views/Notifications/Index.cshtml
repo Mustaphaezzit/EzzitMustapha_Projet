@@ -14,7 +14,7 @@
     const string pillOff = "bg-white text-neutral-600 border-neutral-200 hover:text-[#0a0a0a] hover:border-neutral-300";
 }
 
-<div class="w-full space-y-6">
+<div id="notificationsLive" class="w-full space-y-6" aria-live="polite">
 
     <!-- ==================== EN-TÊTE ==================== -->
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -153,3 +153,37 @@
         }
     }
 </div>
+
+@section Scripts {
+    <script>
+        // Temps réel : à chaque notification poussée (SignalR, via le layout), on recharge la page actuelle
+        // en arrière-plan et on remplace seulement la liste. Pas de rechargement visible, la position est gardée.
+        (function () {
+            var zone = document.getElementById('notificationsLive');
+            if (!zone || !window.fetch || !window.DOMParser) return;
+            var timer = null;
+            var busy = false;
+
+            function reload() {
+                if (busy) { timer = setTimeout(reload, 400); return; }
+                busy = true;
+                fetch(location.href, { credentials: 'same-origin', headers: { 'Accept': 'text/html' } })
+                    .then(function (r) { return r.ok && !r.redirected ? r.text() : null; })
+                    .then(function (html) {
+                        if (!html) return;
+                        var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('notificationsLive');
+                        if (!fresh) return;
+                        zone.innerHTML = fresh.innerHTML;          // HTML produit par le serveur (contenu déjà encodé par Razor)
+                        if (window.lucide) lucide.createIcons();
+                    })
+                    .catch(function () { /* réseau indisponible : la prochaine notification réessaiera */ })
+                    .finally(function () { busy = false; });
+            }
+
+            document.addEventListener('nbehni:notifications', function () {
+                clearTimeout(timer);
+                timer = setTimeout(reload, 250);   // regroupe plusieurs notifications arrivées en même temps
+            });
+        })();
+    </script>
+}

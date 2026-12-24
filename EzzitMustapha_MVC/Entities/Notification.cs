@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using EzzitMustapha_MVC.Entities.Enums;
 
@@ -37,4 +37,5 @@ public static class NotificationReference
     public const string Alert = "Alert";
     public const string Vehicle = "Vehicle";
     public const string Conversation = "Conversation";
+    public const string Post = "Post";
 }

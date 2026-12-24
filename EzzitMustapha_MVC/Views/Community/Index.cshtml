@@ -1,0 +1,159 @@
+@model EzzitMustapha_MVC.Models.PostListViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = "Communauté";
+    ViewData["ActiveNav"] = "community";
+
+    const string pillOn = "bg-[#0a0a0a] text-white border-[#0a0a0a]";
+    const string pillOff = "bg-white text-neutral-600 border-neutral-200 hover:text-[#0a0a0a] hover:border-neutral-300";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<div class="w-full space-y-6">
+
+    <!-- ==================== EN-TÊTE ==================== -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-[#0a0a0a]">Communauté</h1>
+            <p class="text-sm text-neutral-500 font-light mt-0.5">
+                Conseils, circulation, entraide : échangez avec les autres conducteurs. Seul votre pseudo est visible.
+            </p>
+        </div>
+        <a asp-action="Create" data-needs-pseudo="@(Model.HasPseudo ? null : "")"
+           class="self-start sm:self-auto px-4 py-2.5 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 whitespace-nowrap hover:bg-white hover:text-[#0a0a0a] transition">
+            <i data-lucide="square-pen" class="w-4 h-4"></i>
+            <span>Nouvelle publication</span>
+        </a>
+    </div>
+
+    @if (!Model.HasPseudo)
+    {
+        <div class="bg-white border border-neutral-200 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
+            <span class="w-10 h-10 rounded-2xl bg-neutral-100 text-neutral-700 inline-flex items-center justify-center shrink-0">
+                <i data-lucide="at-sign" class="w-5 h-5"></i>
+            </span>
+            <p class="text-sm text-neutral-600 flex-1">
+                Pour publier, commenter ou aimer, choisissez un <strong class="font-medium text-[#0a0a0a]">pseudo</strong>. Votre nom ne sera jamais affiché.
+            </p>
+            <a asp-action="Pseudo" asp-route-returnUrl="@returnUrl" data-needs-pseudo="reload"
+               class="self-start sm:self-auto px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 hover:border-[#0a0a0a] inline-flex items-center gap-1.5 whitespace-nowrap transition">
+                Choisir mon pseudo<i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </a>
+        </div>
+    }
+
+    <!-- ==================== CATÉGORIES ==================== -->
+    <nav class="flex flex-wrap gap-2" aria-label="Filtrer par catégorie">
+        <a asp-action="Index" aria-current="@(Model.Category == null ? "page" : null)"
+           class="px-3.5 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border transition @(Model.Category == null ? pillOn : pillOff)">
+            <i data-lucide="layout-grid" class="w-4 h-4"></i><span>Tout</span>
+        </a>
+        @foreach (var c in CommunityDisplay.Categories)
+        {
+            var cat = CommunityDisplay.Category(c);
+            bool active = Model.Category == c;
+            <a asp-action="Index" asp-route-category="@c" aria-current="@(active ? "page" : null)"
+               class="px-3.5 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border transition @(active ? pillOn : pillOff)">
+                <i data-lucide="@cat.Icon" class="w-4 h-4"></i><span>@cat.Label</span>
+            </a>
+        }
+    </nav>
+
+    <!-- ==================== LISTE ==================== -->
+    @if (Model.Items.Count == 0)
+    {
+        <section class="bg-white border border-neutral-200 rounded-3xl p-10 text-center">
+            <span class="w-14 h-14 rounded-2xl bg-neutral-100 text-neutral-500 inline-flex items-center justify-center mb-4">
+                <i data-lucide="messages-square" class="w-7 h-7"></i>
+            </span>
+            <h2 class="text-base font-semibold text-[#0a0a0a]">@(Model.Category == null ? "Aucune publication pour le moment" : "Aucune publication dans cette catégorie")</h2>
+            <p class="text-sm text-neutral-500 font-light mt-1">Lancez la discussion : partagez un conseil ou posez une question.</p>
+        </section>
+    }
+    else
+    {
+        <ul class="space-y-3" aria-label="Publications">
+            @foreach (var p in Model.Items)
+            {
+                var cat = CommunityDisplay.Category(p.Category);
+                <li class="bg-white border border-neutral-200 rounded-3xl p-4 sm:p-5 hover:border-neutral-300 hover:shadow-sm transition">
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border bg-neutral-50 text-neutral-700 border-neutral-200">
+                            <i data-lucide="@cat.Icon" class="w-3 h-3"></i>@cat.Label
+                        </span>
+                        <span class="font-medium text-neutral-700">@@@p.AuthorPseudo</span>
+                        @if (p.IsMine)
+                        {
+                            <span class="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-600">Vous</span>
+                        }
+                        <span aria-hidden="true">·</span>
+                        <time datetime="@p.CreatedAt.ToString("o")">@CommunityDisplay.Ago(p.CreatedAt)</time>
+                    </div>
+
+                    <a asp-action="Details" asp-route-id="@p.Id" class="block mt-2 group">
+                        <h2 class="text-base font-semibold text-[#0a0a0a] group-hover:underline underline-offset-2 break-words">@p.Title</h2>
+                        <p class="text-sm text-neutral-600 font-light mt-1 break-words line-clamp-2">@p.Excerpt</p>
+                    </a>
+
+                    <div class="flex items-center gap-2 mt-3">
+                        <form asp-action="Like" asp-route-id="@p.Id" method="post" data-like-form>
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <button type="submit" aria-pressed="@(p.LikedByMe ? "true" : "false")"
+                                    class="like-btn @(p.LikedByMe ? "is-liked" : "") px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border border-neutral-200 text-neutral-600 hover:border-neutral-300 hover:text-[#0a0a0a] transition">
+                                <i data-lucide="heart" class="w-3.5 h-3.5"></i>
+                                <span class="sr-only" data-like-label>@(p.LikedByMe ? "Je n'aime plus" : "J'aime")</span>
+                                <span data-like-count>@p.LikesCount</span>
+                            </button>
+                        </form>
+                        <a asp-action="Details" asp-route-id="@p.Id" asp-fragment="commentaires"
+                           data-needs-pseudo="@(Model.HasPseudo ? null : "")"
+                           class="px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border border-neutral-200 text-neutral-600 hover:border-neutral-300 hover:text-[#0a0a0a] transition">
+                            <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                            <span>@p.CommentsCount</span><span class="sr-only">commentaire(s)</span>
+                        </a>
+                    </div>
+                </li>
+            }
+        </ul>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm" aria-label="Pagination">
+                <span class="text-neutral-500">Page @Model.Page sur @Model.TotalPages · @Model.TotalCount publication(s)</span>
+                <div class="flex gap-2">
+                    @if (Model.Page > 1)
+                    {
+                        <a asp-action="Index" asp-route-category="@Model.Category" asp-route-page="@(Model.Page - 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>Précédente
+                        </a>
+                    }
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <a asp-action="Index" asp-route-category="@Model.Category" asp-route-page="@(Model.Page + 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            Suivante<i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </a>
+                    }
+                </div>
+            </nav>
+        }
+    }
+</div>
+
+@if (!Model.HasPseudo)
+{
+    <partial name="_PseudoModal" />
+}
+
+@section Styles {
+    <style>
+        .like-btn.is-liked { color: #d92d20; border-color: #fecdca; background: #fef3f2; }
+        .like-btn.is-liked svg { fill: currentColor; }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/js/community.js" defer asp-append-version="true"></script>
+}

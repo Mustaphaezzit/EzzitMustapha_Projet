@@ -30,6 +30,9 @@ namespace EzzitMustapha_MVC.Models
             NotificationType.NewMessage => "message-circle",
             NotificationType.VehicleVerification => "badge-check",
             NotificationType.AlertResolved => "check-circle",
+            NotificationType.PostComment => "message-square",
+            NotificationType.PostLike => "heart",
+            NotificationType.ModerationDecision => "shield-check",
             _ => "info"
         };
     }

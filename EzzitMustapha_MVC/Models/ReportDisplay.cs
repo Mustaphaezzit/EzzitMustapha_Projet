@@ -19,6 +19,12 @@ namespace EzzitMustapha_MVC.Models
             ReportReason.Spam, ReportReason.Harassment, ReportReason.Inappropriate, ReportReason.Other
         };
 
+        // Annonces de la marketplace : l'arnaque en premier
+        public static readonly ReportReason[] ListingReasons =
+        {
+            ReportReason.Fraud, ReportReason.Spam, ReportReason.Inappropriate, ReportReason.Other
+        };
+
         public static string Reason(ReportReason reason) => reason switch
         {
             ReportReason.Spam => "Fausse alerte ou spam",

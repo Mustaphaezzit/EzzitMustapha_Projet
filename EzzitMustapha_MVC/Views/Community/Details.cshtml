@@ -1,0 +1,244 @@
+@model EzzitMustapha_MVC.Models.PostDetailsViewModel
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = Model.Title;
+    ViewData["ActiveNav"] = "community";
+
+    var cat = CommunityDisplay.Category(Model.Category);
+    const string textareaClass = "nb-input";
+}
+
+<div class="w-full space-y-6">
+    <a asp-action="Index" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+        <span>Retour à la communauté</span>
+    </a>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="lg:col-span-8 space-y-6 min-w-0">
+
+    <!-- ==================== PUBLICATION ==================== -->
+    <article class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-7">
+        <div class="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+            <a asp-action="Index" asp-route-category="@Model.Category"
+               class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-neutral-300 transition">
+                <i data-lucide="@cat.Icon" class="w-3 h-3"></i>@cat.Label
+            </a>
+            <span class="font-medium text-neutral-700">@@@Model.AuthorPseudo</span>
+            @if (Model.IsMine)
+            {
+                <span class="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-600">Vous</span>
+            }
+            <span aria-hidden="true">·</span>
+            <time datetime="@Model.CreatedAt.ToString("o")" title="@Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")">@CommunityDisplay.Ago(Model.CreatedAt)</time>
+        </div>
+
+        <h1 class="text-xl sm:text-2xl font-semibold text-[#0a0a0a] mt-3 break-words">@Model.Title</h1>
+        <div class="text-sm sm:text-base text-neutral-700 font-light leading-relaxed mt-3 whitespace-pre-line break-words">@Model.Content</div>
+
+        <div class="flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-neutral-100">
+            <form asp-action="Like" asp-route-id="@Model.Id" method="post" data-like-form>
+                <button type="submit" aria-pressed="@(Model.LikedByMe ? "true" : "false")"
+                        class="like-btn @(Model.LikedByMe ? "is-liked" : "") px-3 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border border-neutral-200 text-neutral-600 hover:border-neutral-300 hover:text-[#0a0a0a] transition">
+                    <i data-lucide="heart" class="w-4 h-4"></i>
+                    <span data-like-label>@(Model.LikedByMe ? "Je n'aime plus" : "J'aime")</span>
+                    <span class="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-600" data-like-count>@Model.LikesCount</span>
+                </button>
+            </form>
+            <a href="@Url.Action("Details", new { id = Model.Id })#commentaires" data-comment-link
+               data-needs-pseudo="@(Model.HasPseudo ? null : "")"
+               class="px-3 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border border-neutral-200 text-neutral-600 hover:border-neutral-300 hover:text-[#0a0a0a] transition">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>@Model.CommentsCount commentaire(s)
+            </a>
+
+            @if (!Model.IsMine)
+            {
+                <button type="button" class="ms-auto px-3 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 text-neutral-500 hover:text-[#d92d20] hover:bg-[#fef3f2] transition"
+                        data-report-url="@Url.Action("ReportPost", new { id = Model.Id })"
+                        data-report-what="cette publication">
+                    <i data-lucide="flag" class="w-4 h-4"></i>Signaler
+                </button>
+            }
+            @if (Model.IsMine)
+            {
+                <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="ms-auto"
+                      data-confirm="La publication et ses commentaires ne seront plus visibles."
+                      data-confirm-title="Supprimer la publication ?" data-confirm-ok="Supprimer" data-confirm-tone="danger">
+                    <button type="submit" class="px-3 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 text-[#d92d20] hover:bg-[#fef3f2] transition">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>Supprimer
+                    </button>
+                </form>
+            }
+        </div>
+    </article>
+
+    <!-- ==================== COMMENTAIRES ==================== -->
+    <section id="commentaires" class="space-y-4" aria-labelledby="commentsTitle">
+        <h2 id="commentsTitle" class="text-base font-semibold text-[#0a0a0a]">Commentaires</h2>
+
+        <!-- Nouveau commentaire -->
+        @if (Model.HasPseudo)
+        {
+            <form asp-action="Comment" asp-route-id="@Model.Id" method="post" class="bg-white border border-neutral-200 rounded-3xl p-4 sm:p-5 space-y-3">
+                <label for="newComment" class="sr-only">Votre commentaire</label>
+                <textarea id="newComment" name="content" rows="3" maxlength="@CommunityDisplay.CommentMaxLength" required
+                          class="@textareaClass" placeholder="Écrire un commentaire…"></textarea>
+                <div class="flex justify-end">
+                    <button type="submit" class="px-4 py-2.5 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition">
+                        <i data-lucide="send" class="w-4 h-4"></i>Commenter
+                    </button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <div class="bg-white border border-neutral-200 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
+                <p class="text-sm text-neutral-600 flex-1">Choisissez un pseudo pour commenter.</p>
+                <a asp-action="Pseudo" asp-route-returnUrl="@Url.Action("Details", new { id = Model.Id })#commentaires"
+                   data-needs-pseudo="@Url.Action("Details", new { id = Model.Id })#commentaires"
+                   class="self-start sm:self-auto px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 hover:border-[#0a0a0a] inline-flex items-center gap-1.5 whitespace-nowrap transition">
+                    Choisir mon pseudo<i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </a>
+            </div>
+        }
+
+        <div id="commentsList">
+        @if (Model.Comments.Count == 0)
+        {
+            <p class="text-sm text-neutral-500 font-light">Aucun commentaire pour le moment. Soyez le premier à répondre.</p>
+        }
+        else
+        {
+            <ul class="space-y-3">
+                @foreach (var c in Model.Comments)
+                {
+                    bool canReply = Model.HasPseudo && !c.IsDeleted && !c.IsHidden;
+                    int earlier = Math.Max(0, c.Replies.Count - PostCommentItem.RepliesShown);
+                    <li id="commentaire-@c.Id" class="bg-white border border-neutral-200 rounded-3xl p-4 sm:p-5 scroll-mt-24">
+                        <partial name="_Comment" model="c" />
+
+                        @if (c.Replies.Count > 0)
+                        {
+                            <div class="mt-4 ms-3 sm:ms-6 ps-3 sm:ps-4 border-s-2 border-neutral-100 space-y-4">
+                                @if (earlier > 0)
+                                {
+                                    <!-- Réponses les plus anciennes, repliées (fonctionne sans JavaScript) -->
+                                    <details data-earlier-replies class="group/earlier">
+                                        <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer text-xs font-semibold text-neutral-600 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+                                            <i data-lucide="corner-down-right" class="w-3.5 h-3.5"></i>
+                                            <span class="group-open/earlier:hidden">Voir @(earlier == 1 ? "1 réponse précédente" : $"les {earlier} réponses précédentes")</span>
+                                            <span class="hidden group-open/earlier:inline">Masquer les réponses précédentes</span>
+                                        </summary>
+                                        <ul class="mt-4 space-y-4">
+                                            @foreach (var r in c.Replies.Take(earlier))
+                                            {
+                                                <li id="commentaire-@r.Id" class="scroll-mt-24">
+                                                    <partial name="_Comment" model="r" />
+                                                    @if (canReply)
+                                                    {
+                                                        <partial name="_ReplyForm" model="@(new ReplyFormViewModel { PostId = Model.Id, ParentId = c.Id, ReplyToId = r.Id, ReplyToPseudo = r.AuthorPseudo, Small = true })" />
+                                                    }
+                                                </li>
+                                            }
+                                        </ul>
+                                    </details>
+                                }
+                                <ul class="space-y-4">
+                                    @foreach (var r in c.Replies.Skip(earlier))
+                                    {
+                                        <li id="commentaire-@r.Id" class="scroll-mt-24">
+                                            <partial name="_Comment" model="r" />
+                                            @if (canReply)
+                                            {
+                                                <partial name="_ReplyForm" model="@(new ReplyFormViewModel { PostId = Model.Id, ParentId = c.Id, ReplyToId = r.Id, ReplyToPseudo = r.AuthorPseudo, Small = true })" />
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+
+                        @if (canReply)
+                        {
+                            <partial name="_ReplyForm" model="@(new ReplyFormViewModel { PostId = Model.Id, ParentId = c.Id, ReplyToPseudo = c.AuthorPseudo })" />
+                        }
+                    </li>
+                }
+            </ul>
+
+            @if (Model.MoreComments > 0)
+            {
+                <!-- Sans JavaScript : page suivante (plus de commentaires) ; avec : ajout sur place -->
+                <a href="@Url.Action("Details", new { id = Model.Id, page = Model.CommentsPage + 1 })#commentaire-@Model.Comments.Last().Id"
+                   data-more-comments
+                   class="mt-3 w-full px-4 py-3 rounded-2xl text-sm font-medium border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-neutral-300 inline-flex items-center justify-center gap-2 transition">
+                    <i data-lucide="chevrons-down" class="w-4 h-4"></i>
+                    Voir plus de commentaires <span class="text-neutral-400">(@Model.MoreComments)</span>
+                </a>
+            }
+        }
+        </div>
+    </section>
+    </div>
+
+    <!-- ==================== COLONNE DE DROITE ==================== -->
+    <aside class="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
+        <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6" aria-labelledby="relatedTitle">
+            <h2 id="relatedTitle" class="text-sm font-semibold text-[#0a0a0a] inline-flex items-center gap-2">
+                <i data-lucide="@cat.Icon" class="w-4 h-4"></i>Aussi dans « @cat.Label »
+            </h2>
+            @if (Model.Related.Count == 0)
+            {
+                <p class="text-sm text-neutral-500 font-light mt-3">Aucune autre publication dans cette catégorie pour le moment.</p>
+            }
+            else
+            {
+                <ul class="mt-3 divide-y divide-neutral-100">
+                    @foreach (var r in Model.Related)
+                    {
+                        <li>
+                            <a asp-action="Details" asp-route-id="@r.Id" class="block py-3 group">
+                                <span class="block text-sm font-medium text-[#0a0a0a] group-hover:underline line-clamp-2 break-words">@r.Title</span>
+                                <span class="block text-xs text-neutral-500 mt-1">
+                                    @@@r.AuthorPseudo · @CommunityDisplay.Ago(r.CreatedAt) · @r.CommentsCount commentaire(s)
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+            <a asp-action="Index" asp-route-category="@Model.Category"
+               class="mt-2 text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+                Voir toute la catégorie<i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </a>
+        </section>
+
+        <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3 text-sm text-neutral-600">
+            <h2 class="text-sm font-semibold text-[#0a0a0a] inline-flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4"></i>Règles de la communauté</h2>
+            <ul class="space-y-2 list-disc ps-5 font-light">
+                <li>Restez courtois : insultes et harcèlement sont modérés.</li>
+                <li>Aucune plaque d'immatriculation ni donnée personnelle.</li>
+                <li>Un contenu gênant ? Utilisez « Signaler ».</li>
+                <li>Seul votre pseudo est visible des autres membres.</li>
+            </ul>
+        </section>
+    </aside>
+    </div>
+</div>
+
+@if (!Model.HasPseudo)
+{
+    <partial name="_PseudoModal" />
+}
+<partial name="_ReportModal" />
+
+@section Styles {
+    <style>
+        .like-btn.is-liked { color: #d92d20; border-color: #fecdca; background: #fef3f2; }
+        .like-btn.is-liked svg { fill: currentColor; }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/js/community.js" defer asp-append-version="true"></script>
+}

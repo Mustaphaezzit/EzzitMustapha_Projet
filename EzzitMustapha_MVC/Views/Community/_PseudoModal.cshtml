@@ -1,0 +1,51 @@
+@*
+    Fenêtre « Choisir mon pseudo » (incluse seulement si l'utilisateur n'a pas encore de pseudo).
+    community.js l'ouvre à la place d'une action qui demande un pseudo (publier, aimer, commenter),
+    envoie le formulaire en fetch, puis reprend l'action demandée.
+    Sans JavaScript, les liens mènent à la page Community/Pseudo (repli).
+*@
+<style>
+    #pseudoModal::backdrop { background: rgba(10, 10, 10, 0.45); backdrop-filter: blur(2px); }
+    #pseudoModal[open] { animation: nbehniModalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+</style>
+
+<dialog id="pseudoModal" aria-labelledby="pseudoModalTitle" aria-describedby="pseudoModalText"
+        class="w-[calc(100%-2rem)] max-w-md rounded-3xl border border-neutral-200 bg-white p-0 shadow-xl text-[#0a0a0a]">
+    <form id="pseudoModalForm" asp-controller="Community" asp-action="Pseudo" method="post" class="p-6 sm:p-7" novalidate>
+        <div class="flex items-start gap-4">
+            <span class="w-11 h-11 rounded-2xl bg-neutral-100 text-neutral-700 inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                <i data-lucide="at-sign" class="w-5 h-5"></i>
+            </span>
+            <div class="min-w-0 pt-0.5">
+                <h2 id="pseudoModalTitle" class="text-base font-semibold">Choisissez votre pseudo</h2>
+                <p id="pseudoModalText" class="text-sm text-neutral-500 font-light mt-1.5 leading-relaxed">
+                    C'est le seul nom que les autres membres verront. Votre nom, votre e-mail et votre téléphone restent privés.
+                </p>
+            </div>
+        </div>
+
+        <div class="mt-5">
+            <label for="pseudoModalInput" class="block text-xs font-semibold mb-1.5">Pseudo</label>
+            <div class="relative">
+                <span class="absolute inset-y-0 start-3.5 flex items-center text-sm text-neutral-400 pointer-events-none" aria-hidden="true">@@</span>
+                <input id="pseudoModalInput" name="Pseudo" maxlength="20" required autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr"
+                       aria-describedby="pseudoModalHelp pseudoModalError"
+                       class="nb-input nb-input--at"
+                       placeholder="conducteur_casa" />
+            </div>
+            <p id="pseudoModalHelp" class="text-[11px] text-neutral-400 mt-1">3 à 20 caractères : lettres sans accent, chiffres, « _ », « . » et « - ». Évitez votre vrai nom.</p>
+            <p id="pseudoModalError" role="alert" class="text-xs text-[#d92d20] mt-1.5 empty:hidden"></p>
+        </div>
+
+        <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
+            <button type="button" id="pseudoModalCancel"
+                    class="px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 hover:bg-neutral-100 transition">
+                Annuler
+            </button>
+            <button type="submit" id="pseudoModalSubmit"
+                    class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] hover:bg-neutral-800 transition inline-flex items-center justify-center gap-2 disabled:opacity-60">
+                <i data-lucide="check" class="w-4 h-4"></i>Enregistrer
+            </button>
+        </div>
+    </form>
+</dialog>

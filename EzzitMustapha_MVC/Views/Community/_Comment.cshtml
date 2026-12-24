@@ -1,0 +1,45 @@
+@model EzzitMustapha_MVC.Models.PostCommentItem
+
+@if (Model.IsDeleted || Model.IsHidden)
+{
+    <p class="text-sm text-neutral-400 italic inline-flex items-center gap-1.5">
+        <i data-lucide="@(Model.IsHidden ? "shield-off" : "message-square-off")" class="w-4 h-4"></i>@(Model.IsHidden ? "Commentaire masqué par la modération" : "Commentaire supprimé")
+    </p>
+}
+else
+{
+    <div class="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+        <span class="font-medium text-neutral-800">@@@Model.AuthorPseudo</span>
+        @if (Model.IsPostAuthor)
+        {
+            <span class="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-[#0a0a0a] text-white">Auteur</span>
+        }
+        @if (Model.IsMine)
+        {
+            <span class="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-600">Vous</span>
+        }
+        <span aria-hidden="true">·</span>
+        <time datetime="@Model.CreatedAt.ToString("o")" title="@Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")">@CommunityDisplay.Ago(Model.CreatedAt)</time>
+
+        @if (!Model.IsMine)
+        {
+            <button type="button" class="ms-auto p-1.5 rounded-lg text-neutral-400 hover:text-[#d92d20] hover:bg-[#fef3f2] transition"
+                    data-report-url="@Url.Action("ReportComment", "Community", new { id = Model.Id })"
+                    data-report-what="le commentaire de @@@Model.AuthorPseudo"
+                    title="Signaler" aria-label="Signaler le commentaire de @@@Model.AuthorPseudo">
+                <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+            </button>
+        }
+        @if (Model.IsMine)
+        {
+            <form asp-controller="Community" asp-action="DeleteComment" asp-route-id="@Model.Id" method="post" class="ms-auto"
+                  data-confirm="Votre commentaire ne sera plus visible."
+                  data-confirm-title="Supprimer le commentaire ?" data-confirm-ok="Supprimer" data-confirm-tone="danger">
+                <button type="submit" class="p-1.5 rounded-lg text-neutral-400 hover:text-[#d92d20] hover:bg-[#fef3f2] transition" title="Supprimer" aria-label="Supprimer mon commentaire">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+            </form>
+        }
+    </div>
+    <p class="text-sm text-neutral-700 font-light leading-relaxed mt-1.5 whitespace-pre-line break-words">@Model.Content</p>
+}

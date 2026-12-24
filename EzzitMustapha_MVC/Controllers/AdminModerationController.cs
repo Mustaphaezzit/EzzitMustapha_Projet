@@ -7,9 +7,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace EzzitMustapha_MVC.Controllers
 {
-    // File de modération (étape 10) : Admin et Moderator.
-    // Deux sortes de signalements : une alerte (TargetType = Alert, TargetId = id de l'alerte)
-    // et une conversation (TargetType = Message, TargetId = id du dernier message de la personne signalée).
+    // File de modération (étapes 10 et 11b) : Admin et Moderator.
+    // Signalements possibles : une alerte (TargetType = Alert, TargetId = id de l'alerte),
+    // une conversation (TargetType = Message, TargetId = id du dernier message de la personne signalée),
+    // une publication du forum (Post) ou un commentaire (Comment).
     // Le modérateur voit le contenu nécessaire à la décision, jamais l'identité des personnes (ni nom, ni e-mail, ni plaque).
     [Route("admin/moderation")]
     public class AdminModerationController : AdminBaseController
@@ -60,7 +61,20 @@ namespace EzzitMustapha_MVC.Controllers
             var messageIds = reports.Where(r => r.TargetType == ReportTargetType.Message).Select(r => r.TargetId).ToList();
             var messages = _myDb.Messages
                 .Where(m => messageIds.Contains(m.Id))
-                .Select(m => new { m.Id, m.Content, AlertId = m.Conversation.AlertId ?? 0 })
+                .Select(m => new
+                {
+                    m.Id,
+                    m.Content,
+                    AlertId = m.Conversation.AlertId ?? 0,
+                    ListingTitle = m.Conversation.Listing != null ? m.Conversation.Listing.Title : null
+                })
+                .ToList();
+
+            // Annonces signalées de cette page (une requête)
+            var listingIds = reports.Where(r => r.TargetType == ReportTargetType.Listing).Select(r => r.TargetId).ToList();
+            var listings = _myDb.Listings
+                .Where(l => listingIds.Contains(l.Id))
+                .Select(l => new { l.Id, l.Title, l.Description })
                 .ToList();
 
             // Alertes concernées (une requête) : celles signalées directement + celles des conversations
@@ -77,9 +91,73 @@ namespace EzzitMustapha_MVC.Controllers
                 })
                 .ToList();
 
+            // Contenus du forum de cette page (deux requêtes) : texte + titre de la publication
+            var postIds = reports.Where(r => r.TargetType == ReportTargetType.Post).Select(r => r.TargetId).ToList();
+            var posts = _myDb.Posts
+                .Where(p => postIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.Title, p.Content })
+                .ToList();
+            var commentIds = reports.Where(r => r.TargetType == ReportTargetType.Comment).Select(r => r.TargetId).ToList();
+            var comments = _myDb.PostComments
+                .Where(c => commentIds.Contains(c.Id))
+                .Select(c => new { c.Id, c.Content, PostTitle = c.Post.Title })
+                .ToList();
+
             var items = new List<ModerationListItem>();
             foreach (var r in reports)
             {
+                // Marketplace : annonce signalée, ou message d'une conversation d'annonce
+                var listingMessage = r.TargetType == ReportTargetType.Message
+                    ? messages.FirstOrDefault(m => m.Id == r.TargetId && m.ListingTitle != null)
+                    : null;
+                if (r.TargetType == ReportTargetType.Listing || listingMessage != null)
+                {
+                    var listing = listings.FirstOrDefault(l => l.Id == r.TargetId);
+                    string listingText = listingMessage?.Content ?? listing?.Description ?? "";
+                    items.Add(new ModerationListItem
+                    {
+                        Id = r.Id,
+                        TargetType = r.TargetType,
+                        Reason = r.Reason,
+                        Status = r.Status,
+                        CreatedAt = r.CreatedAt,
+                        ReviewedAt = r.ReviewedAt,
+                        ListingTitle = listingMessage?.ListingTitle ?? listing?.Title ?? "Annonce introuvable",
+                        MessagePreview = listingText.Length > 90 ? listingText.Substring(0, 90) + "…" : listingText
+                    });
+                    continue;
+                }
+
+                if (r.TargetType == ReportTargetType.Post || r.TargetType == ReportTargetType.Comment)
+                {
+                    string forumText, forumTitle;
+                    if (r.TargetType == ReportTargetType.Post)
+                    {
+                        var post = posts.FirstOrDefault(p => p.Id == r.TargetId);
+                        forumTitle = post?.Title ?? "Publication introuvable";
+                        forumText = post?.Content ?? "";
+                    }
+                    else
+                    {
+                        var comment = comments.FirstOrDefault(c => c.Id == r.TargetId);
+                        forumTitle = comment?.PostTitle ?? "Commentaire introuvable";
+                        forumText = comment?.Content ?? "";
+                    }
+
+                    items.Add(new ModerationListItem
+                    {
+                        Id = r.Id,
+                        TargetType = r.TargetType,
+                        Reason = r.Reason,
+                        Status = r.Status,
+                        CreatedAt = r.CreatedAt,
+                        ReviewedAt = r.ReviewedAt,
+                        ForumTitle = forumTitle,
+                        MessagePreview = forumText.Length > 90 ? forumText.Substring(0, 90) + "…" : forumText
+                    });
+                    continue;
+                }
+
                 int alertId = r.TargetId;
                 string text = "";
 
@@ -147,6 +225,23 @@ namespace EzzitMustapha_MVC.Controllers
                     ? null
                     : _myDb.Users.Where(u => u.Id == report.ReviewedByUserId).Select(u => u.FullName).FirstOrDefault()
             };
+
+            if (report.TargetType == ReportTargetType.Post || report.TargetType == ReportTargetType.Comment)
+                return View("ReviewForum", BuildForumReview(report, viewModel.ReviewerName));
+
+            if (report.TargetType == ReportTargetType.Listing)
+                return View("ReviewListing", BuildListingReview(report, viewModel.ReviewerName, report.TargetId, null));
+
+            if (report.TargetType == ReportTargetType.Message)
+            {
+                // Conversation de la marketplace : même page que les annonces, avec les messages
+                var listingConversation = _myDb.Messages
+                    .Where(m => m.Id == report.TargetId && m.Conversation.ListingId != null)
+                    .Select(m => new { m.Id, ListingId = m.Conversation.ListingId!.Value })
+                    .FirstOrDefault();
+                if (listingConversation != null)
+                    return View("ReviewListing", BuildListingReview(report, viewModel.ReviewerName, listingConversation.ListingId, listingConversation.Id));
+            }
 
             // Retrouver l'alerte concernée (et, pour une conversation, le message signalé)
             int alertId = report.TargetId;
@@ -291,8 +386,10 @@ namespace EzzitMustapha_MVC.Controllers
             CloseReport(report, ReportStatus.Dismissed, staff.Id, comment);
             AddAudit(staff.Id, "ReportDismissed", nameof(Report), report.Id);
             NotifyReporter(report, actioned: false);
+            var duplicates = CloseDuplicateForumReports(report, ReportStatus.Dismissed, staff.Id, comment);
 
             _myDb.SaveChanges();
+            PushToReporters(duplicates);
 
             _logger.LogInformation("Signalement {ReportId} classé sans suite par l'utilisateur {StaffId}", report.Id, staff.Id);
             if (report.ReporterUserId != null) _push.PushNew(report.ReporterUserId.Value, "Signalement examiné");
@@ -320,20 +417,43 @@ namespace EzzitMustapha_MVC.Controllers
                 return RedirectToAction("Review", new { id });
             }
 
-            bool banned;
+            bool banned = false;
+            int? forumAuthorId = null;   // auteur du contenu masqué (forum ou annonce), à prévenir en temps réel
+            bool isForum = report.TargetType == ReportTargetType.Post || report.TargetType == ReportTargetType.Comment;
             if (report.TargetType == ReportTargetType.Alert)
                 banned = HideAlert(report.TargetId, banSession, staff.Id);
-            else
+            else if (report.TargetType == ReportTargetType.Message)
                 banned = HideReportedMessages(report.TargetId, banSession, staff.Id);
+            else if (report.TargetType == ReportTargetType.Listing)
+                forumAuthorId = HideListing(report);
+            else
+                forumAuthorId = HideForumContent(report);
 
             CloseReport(report, ReportStatus.Actioned, staff.Id, comment);
             AddAudit(staff.Id, "ReportActioned", nameof(Report), report.Id);
             NotifyReporter(report, actioned: true);
+            var duplicates = CloseDuplicateForumReports(report, ReportStatus.Actioned, staff.Id, comment);
 
             _myDb.SaveChanges();
+            if (forumAuthorId != null) duplicates.Add(forumAuthorId.Value);
+            PushToReporters(duplicates);
 
             _logger.LogInformation("Signalement {ReportId} confirmé par l'utilisateur {StaffId}", report.Id, staff.Id);
             if (report.ReporterUserId != null) _push.PushNew(report.ReporterUserId.Value, "Signalement examiné");
+
+            if (report.TargetType == ReportTargetType.Listing)
+            {
+                TempData["Success"] = "Abus confirmé : l'annonce est retirée de la marketplace.";
+                return RedirectToAction("Index");
+            }
+
+            if (isForum)
+            {
+                TempData["Success"] = report.TargetType == ReportTargetType.Post
+                    ? "Abus confirmé : la publication est masquée pour tous les membres."
+                    : "Abus confirmé : le commentaire est masqué pour tous les membres.";
+                return RedirectToAction("Index");
+            }
 
             string what = report.TargetType == ReportTargetType.Alert ? "l'alerte est masquée" : "les messages signalés sont masqués";
             TempData["Success"] = banned
@@ -347,7 +467,9 @@ namespace EzzitMustapha_MVC.Controllers
         private IQueryable<Report> ModeratedReports()
         {
             return _myDb.Reports.Where(r => !r.IsDeleted
-                                            && (r.TargetType == ReportTargetType.Alert || r.TargetType == ReportTargetType.Message));
+                                            && (r.TargetType == ReportTargetType.Alert || r.TargetType == ReportTargetType.Message
+                                                || r.TargetType == ReportTargetType.Post || r.TargetType == ReportTargetType.Comment
+                                                || r.TargetType == ReportTargetType.Listing));
         }
 
         private Report? FindReport(int id)
@@ -412,6 +534,260 @@ namespace EzzitMustapha_MVC.Controllers
             if (!banSession || !reportedIsScanner || conversation.ScannerSessionId == null) return false;
 
             return BanSession(conversation.ScannerSessionId.Value, staffId);
+        }
+
+        // ---------- Marketplace (étape 11c-2) ----------
+
+        // reportedMessageId null = l'annonce est signalée ; sinon un message d'une conversation de cette annonce
+        private ModerationListingReviewViewModel BuildListingReview(Report report, string? reviewerName, int listingId, int? reportedMessageId)
+        {
+            var vm = new ModerationListingReviewViewModel
+            {
+                Id = report.Id,
+                IsConversation = reportedMessageId != null,
+                Reason = report.Reason,
+                Details = report.Details,
+                Status = report.Status,
+                CreatedAt = report.CreatedAt,
+                ReviewedAt = report.ReviewedAt,
+                ReviewerName = reviewerName,
+                DecisionComment = report.DecisionComment,
+                OtherOpenReports = reportedMessageId != null ? 0
+                    : _myDb.Reports.Count(r => r.Id != report.Id && !r.IsDeleted && r.Status == ReportStatus.Open
+                                               && r.TargetType == ReportTargetType.Listing && r.TargetId == listingId)
+            };
+
+            var listing = _myDb.Listings
+                .Where(l => l.Id == listingId)
+                .Select(l => new
+                {
+                    l.Id, l.Category, l.Condition, l.Title, l.Description, l.Price, l.City, l.CreatedAt, l.Status, l.IsDeleted,
+                    l.ModerationStatus, l.SellerId, Pseudo = l.Seller.Pseudo
+                })
+                .FirstOrDefault();
+            if (listing is null) return vm;   // Found = false
+
+            vm.Found = true;
+            vm.ListingId = listing.Id;
+            vm.Category = listing.Category;
+            vm.Condition = listing.Condition;
+            vm.Title = listing.Title;
+            vm.Description = listing.Description;
+            vm.Price = listing.Price;
+            vm.City = listing.City;
+            vm.ListingCreatedAt = listing.CreatedAt;
+            vm.IsSold = listing.Status == ListingStatus.Sold;
+            vm.DeletedBySeller = listing.IsDeleted;
+            vm.HiddenByModeration = listing.ModerationStatus == ModerationStatus.Hidden || listing.ModerationStatus == ModerationStatus.Removed;
+            vm.SellerPseudo = listing.Pseudo ?? "Membre";
+
+            // Historique du vendeur : des compteurs seulement
+            var now = DateTime.UtcNow;
+            int sellerId = listing.SellerId;
+            vm.SellerActiveCount = _myDb.Listings.Count(l => l.SellerId == sellerId && !l.IsDeleted && l.Status == ListingStatus.Active
+                                                             && l.ExpiresAt > now && l.ModerationStatus == ModerationStatus.Visible);
+            vm.SellerConfirmedReports = _myDb.Reports.Count(r => !r.IsDeleted && r.Status == ReportStatus.Actioned
+                && r.TargetType == ReportTargetType.Listing && _myDb.Listings.Any(l => l.Id == r.TargetId && l.SellerId == sellerId));
+
+            // Qui signale : un rôle et un pseudo, jamais un nom
+            var reporterPseudo = _myDb.Users.Where(u => u.Id == report.ReporterUserId).Select(u => u.Pseudo).FirstOrDefault() ?? "Membre";
+            vm.ReporterLabel = report.ReporterUserId == sellerId ? $"le vendeur @{reporterPseudo}"
+                : reportedMessageId != null ? $"l'acheteur @{reporterPseudo}"
+                : $"un membre (@{reporterPseudo})";
+
+            if (reportedMessageId != null)
+            {
+                int conversationId = _myDb.Messages.Where(m => m.Id == reportedMessageId).Select(m => m.ConversationId).First();
+                vm.Messages = _myDb.Messages
+                    .Where(m => m.ConversationId == conversationId && !m.IsDeleted)
+                    .OrderBy(m => m.Id)
+                    .Select(m => new ModerationListingMessageItem
+                    {
+                        FromSeller = m.SenderUserId == sellerId,
+                        AuthorLabel = (m.SenderUserId == sellerId ? "Vendeur @" : "Acheteur @") + (m.SenderUser!.Pseudo ?? "Membre"),
+                        IsReported = m.Id == reportedMessageId,
+                        Content = m.Content,
+                        SentAt = m.SentAt,
+                        Hidden = m.ModerationStatus != ModerationStatus.Visible
+                    })
+                    .ToList();
+            }
+            return vm;
+        }
+
+        // Annonce confirmée comme abus : retirée de la marketplace (les conversations ne peuvent plus recevoir de message),
+        // le vendeur est prévenu par une notification neutre. Renvoie l'identifiant du vendeur.
+        private int? HideListing(Report report)
+        {
+            var listing = _myDb.Listings.FirstOrDefault(l => l.Id == report.TargetId);
+            if (listing == null) return null;
+
+            listing.ModerationStatus = ModerationStatus.Hidden;
+            listing.UpdatedAt = DateTime.UtcNow;
+
+            var title = listing.Title.Length > 60 ? listing.Title.Substring(0, 60) + "…" : listing.Title;
+            _myDb.Notifications.Add(new Notification
+            {
+                UserId = listing.SellerId,
+                Type = NotificationType.ModerationDecision,
+                Channel = NotificationChannel.InApp,
+                Title = "Annonce retirée par la modération",
+                Body = $"Votre annonce « {title} » a été retirée car elle ne respecte pas les règles de la marketplace (arnaque, objet interdit, contenu inapproprié)."
+            });
+            return listing.SellerId;
+        }
+
+        // ---------- Forum (étape 11b) ----------
+
+        private ModerationForumReviewViewModel BuildForumReview(Report report, string? reviewerName)
+        {
+            var vm = new ModerationForumReviewViewModel
+            {
+                Id = report.Id,
+                TargetType = report.TargetType,
+                Reason = report.Reason,
+                Details = report.Details,
+                Status = report.Status,
+                CreatedAt = report.CreatedAt,
+                ReviewedAt = report.ReviewedAt,
+                ReviewerName = reviewerName,
+                DecisionComment = report.DecisionComment,
+                OtherOpenReports = _myDb.Reports.Count(r => r.Id != report.Id && !r.IsDeleted && r.Status == ReportStatus.Open
+                                                            && r.TargetType == report.TargetType && r.TargetId == report.TargetId)
+            };
+
+            int authorId;
+            if (report.TargetType == ReportTargetType.Post)
+            {
+                var post = _myDb.Posts
+                    .Where(p => p.Id == report.TargetId)
+                    .Select(p => new { p.Id, p.Category, p.Title, p.Content, p.CreatedAt, p.IsDeleted, p.ModerationStatus, p.AuthorId, Pseudo = p.Author.Pseudo })
+                    .FirstOrDefault();
+                if (post is null) return vm;   // Found = false
+
+                authorId = post.AuthorId;
+                vm.PostId = post.Id;
+                vm.PostCategory = post.Category;
+                vm.PostTitle = post.Title;
+                vm.PostContent = post.Content;
+                vm.Content = post.Content;
+                vm.ContentCreatedAt = post.CreatedAt;
+                vm.DeletedByAuthor = post.IsDeleted;
+                vm.HiddenByModeration = post.ModerationStatus == ModerationStatus.Hidden || post.ModerationStatus == ModerationStatus.Removed;
+                vm.PostStillVisible = !vm.DeletedByAuthor && !vm.HiddenByModeration;
+                vm.AuthorPseudo = post.Pseudo ?? "Membre";
+            }
+            else
+            {
+                var comment = _myDb.PostComments
+                    .Where(c => c.Id == report.TargetId)
+                    .Select(c => new
+                    {
+                        c.Content, c.CreatedAt, c.IsDeleted, c.ModerationStatus, c.AuthorId, Pseudo = c.Author.Pseudo,
+                        ParentContent = c.ParentComment != null ? c.ParentComment.Content : null,
+                        c.PostId, PostCategory = c.Post.Category, PostTitle = c.Post.Title, PostContent = c.Post.Content,
+                        PostVisible = !c.Post.IsDeleted && c.Post.ModerationStatus != ModerationStatus.Hidden
+                                      && c.Post.ModerationStatus != ModerationStatus.Removed
+                    })
+                    .FirstOrDefault();
+                if (comment is null) return vm;
+
+                authorId = comment.AuthorId;
+                vm.PostId = comment.PostId;
+                vm.CommentId = report.TargetId;
+                vm.PostCategory = comment.PostCategory;
+                vm.PostTitle = comment.PostTitle;
+                vm.PostContent = comment.PostContent.Length > 400 ? comment.PostContent.Substring(0, 400) + "…" : comment.PostContent;
+                vm.ParentComment = comment.ParentContent;
+                vm.Content = comment.Content;
+                vm.ContentCreatedAt = comment.CreatedAt;
+                vm.DeletedByAuthor = comment.IsDeleted;
+                vm.HiddenByModeration = comment.ModerationStatus == ModerationStatus.Hidden || comment.ModerationStatus == ModerationStatus.Removed;
+                vm.PostStillVisible = comment.PostVisible;
+                vm.AuthorPseudo = comment.Pseudo ?? "Membre";
+            }
+
+            vm.Found = true;
+
+            // Historique de l'auteur : des compteurs seulement
+            vm.AuthorPostCount = _myDb.Posts.Count(p => p.AuthorId == authorId && !p.IsDeleted);
+            vm.AuthorCommentCount = _myDb.PostComments.Count(c => c.AuthorId == authorId && !c.IsDeleted);
+            vm.AuthorConfirmedReports = _myDb.Reports.Count(r => !r.IsDeleted && r.Status == ReportStatus.Actioned
+                && ((r.TargetType == ReportTargetType.Post && _myDb.Posts.Any(p => p.Id == r.TargetId && p.AuthorId == authorId))
+                    || (r.TargetType == ReportTargetType.Comment && _myDb.PostComments.Any(c => c.Id == r.TargetId && c.AuthorId == authorId))));
+            return vm;
+        }
+
+        // Publication ou commentaire confirmé comme abus : masqué pour tous, l'auteur est prévenu (notification neutre, sans lien).
+        // Renvoie l'identifiant de l'auteur (null si le contenu n'existe plus).
+        private int? HideForumContent(Report report)
+        {
+            int authorId;
+            string what;
+            if (report.TargetType == ReportTargetType.Post)
+            {
+                var post = _myDb.Posts.FirstOrDefault(p => p.Id == report.TargetId);
+                if (post == null) return null;
+                post.ModerationStatus = ModerationStatus.Hidden;
+                post.UpdatedAt = DateTime.UtcNow;
+                authorId = post.AuthorId;
+                what = "Une de vos publications a été masquée";
+            }
+            else
+            {
+                var comment = _myDb.PostComments.FirstOrDefault(c => c.Id == report.TargetId);
+                if (comment == null) return null;
+                comment.ModerationStatus = ModerationStatus.Hidden;
+                comment.UpdatedAt = DateTime.UtcNow;
+                authorId = comment.AuthorId;
+                what = "Un de vos commentaires a été masqué";
+
+                // Compteur de la publication (commentaires visibles seulement ; celui-ci n'est pas encore enregistré)
+                var post = _myDb.Posts.FirstOrDefault(p => p.Id == comment.PostId);
+                if (post != null)
+                {
+                    post.CommentsCount = _myDb.PostComments.Count(c => c.PostId == post.Id && c.Id != comment.Id && !c.IsDeleted
+                                                                       && c.ModerationStatus != ModerationStatus.Hidden
+                                                                       && c.ModerationStatus != ModerationStatus.Removed);
+                }
+            }
+
+            _myDb.Notifications.Add(new Notification
+            {
+                UserId = authorId,
+                Type = NotificationType.ModerationDecision,
+                Channel = NotificationChannel.InApp,
+                Title = "Contenu retiré par la modération",
+                Body = what + " car il ne respecte pas les règles de la communauté (respect, pas de données personnelles, pas de publicité)."
+            });
+            return authorId;
+        }
+
+        // Plusieurs membres peuvent signaler le même contenu : une seule décision les traite tous.
+        // Renvoie les personnes à prévenir en temps réel (après SaveChanges).
+        private List<int> CloseDuplicateForumReports(Report report, ReportStatus status, int staffId, string? comment)
+        {
+            var toPush = new List<int>();
+            if (report.TargetType != ReportTargetType.Post && report.TargetType != ReportTargetType.Comment
+                && report.TargetType != ReportTargetType.Listing) return toPush;
+
+            var others = _myDb.Reports
+                .Where(r => r.Id != report.Id && !r.IsDeleted && r.Status == ReportStatus.Open
+                            && r.TargetType == report.TargetType && r.TargetId == report.TargetId)
+                .ToList();
+            foreach (var other in others)
+            {
+                CloseReport(other, status, staffId, comment);
+                AddAudit(staffId, status == ReportStatus.Actioned ? "ReportActioned" : "ReportDismissed", nameof(Report), other.Id);
+                NotifyReporter(other, actioned: status == ReportStatus.Actioned);
+                if (other.ReporterUserId != null) toPush.Add(other.ReporterUserId.Value);
+            }
+            return toPush;
+        }
+
+        private void PushToReporters(List<int> userIds)
+        {
+            foreach (var userId in userIds.Distinct()) _push.PushNew(userId, "Notification de la modération");
         }
 
         private bool BanSession(int sessionId, int staffId)

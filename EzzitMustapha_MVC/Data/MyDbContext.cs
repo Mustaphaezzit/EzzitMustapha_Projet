@@ -20,6 +20,11 @@ namespace EzzitMustapha_MVC.Data
         public DbSet<ConversationParticipant> ConversationParticipants { get; set; }
         public DbSet<Message> Messages { get; set; }
         public DbSet<Report> Reports { get; set; }
+        public DbSet<Post> Posts { get; set; }
+        public DbSet<PostComment> PostComments { get; set; }
+        public DbSet<PostLike> PostLikes { get; set; }
+        public DbSet<PostMedia> PostMedia { get; set; }
+        public DbSet<Listing> Listings { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -59,6 +64,7 @@ namespace EzzitMustapha_MVC.Data
                     .IsUnique()
                     .HasFilter("[AccessTokenHash] IS NOT NULL");
                 e.HasIndex(c => c.AlertId);
+                e.HasIndex(c => c.ListingId);
             });
 
             modelBuilder.Entity<Report>(e =>
@@ -70,6 +76,36 @@ namespace EzzitMustapha_MVC.Data
                 e.Property(r => r.TargetType).HasConversion<string>().HasMaxLength(20);
                 e.Property(r => r.Reason).HasConversion<string>().HasMaxLength(20);
                 e.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            });
+
+            // Pseudo public de la communauté : unique quand il est choisi
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.Pseudo)
+                .IsUnique()
+                .HasFilter("[Pseudo] IS NOT NULL");
+
+            modelBuilder.Entity<Post>(e =>
+            {
+                e.Property(p => p.Category).HasConversion<string>().HasMaxLength(20);
+                e.Property(p => p.ModerationStatus).HasConversion<string>().HasMaxLength(20);
+                e.HasIndex(p => p.CreatedAt);
+            });
+
+            modelBuilder.Entity<PostComment>(e =>
+            {
+                e.Property(c => c.ModerationStatus).HasConversion<string>().HasMaxLength(20);
+                e.HasIndex(c => new { c.PostId, c.CreatedAt });
+            });
+
+            modelBuilder.Entity<Listing>(e =>
+            {
+                e.Property(l => l.Category).HasConversion<string>().HasMaxLength(20);
+                e.Property(l => l.Condition).HasConversion<string>().HasMaxLength(20);
+                e.Property(l => l.Status).HasConversion<string>().HasMaxLength(20);
+                e.Property(l => l.ModerationStatus).HasConversion<string>().HasMaxLength(20);
+                e.Property(l => l.Price).HasPrecision(10, 2);
+                e.HasIndex(l => new { l.Status, l.ExpiresAt });   // liste des annonces actives non expirées
+                e.HasIndex(l => l.CreatedAt);
             });
 
             // Aucune suppression en cascade : SQL Server refuse les chemins de cascade multiples

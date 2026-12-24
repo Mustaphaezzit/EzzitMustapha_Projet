@@ -97,6 +97,9 @@ namespace EzzitMustapha_MVC.Controllers
             if (notification.ReferenceType == NotificationReference.Conversation)
                 return RedirectToAction("Conversation", "Messages", new { id = targetId });
 
+            if (notification.ReferenceType == NotificationReference.Post)
+                return RedirectToAction("Details", "Community", new { id = targetId });
+
             return RedirectToAction(nameof(Index));
         }
 

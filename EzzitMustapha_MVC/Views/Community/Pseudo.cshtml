@@ -1,0 +1,42 @@
+@model EzzitMustapha_MVC.Models.PseudoViewModel
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = "Mon pseudo";
+    ViewData["ActiveNav"] = "community";
+    const string inputClass = "nb-input";
+}
+
+<div class="w-full max-w-xl space-y-6">
+    <a asp-action="Index" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+        <span>Retour à la communauté</span>
+    </a>
+
+    <div>
+        <h1 class="text-2xl font-semibold text-[#0a0a0a]">Choisir mon pseudo</h1>
+        <p class="text-sm text-neutral-500 font-light mt-0.5">
+            C'est le seul nom que les autres membres verront dans la communauté. Votre nom, votre e-mail et votre téléphone restent privés.
+        </p>
+    </div>
+
+    <form asp-action="Pseudo" method="post" class="bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8 space-y-5">
+        <div asp-validation-summary="ModelOnly" role="alert"
+             class="bg-[#fef3f2] border border-[#fecdca] text-[#d92d20] px-4 py-3 rounded-xl text-sm"></div>
+        <input type="hidden" asp-for="ReturnUrl" />
+
+        <div>
+            <label asp-for="Pseudo" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Pseudo <span class="text-[#d92d20]" aria-hidden="true">*</span></label>
+            <div class="relative">
+                <span class="absolute inset-y-0 start-3.5 flex items-center text-sm text-neutral-400 pointer-events-none" aria-hidden="true">@@</span>
+                <input asp-for="Pseudo" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr"
+                       class="@inputClass nb-input--at" placeholder="conducteur_casa" />
+            </div>
+            <p class="text-[11px] text-neutral-400 mt-1">3 à 20 caractères : lettres sans accent, chiffres, « _ », « . » et « - ». Évitez votre vrai nom.</p>
+            <span asp-validation-for="Pseudo" class="text-xs text-[#d92d20] mt-1 block empty:hidden"></span>
+        </div>
+
+        <button type="submit" class="w-full px-5 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition">
+            <i data-lucide="check" class="w-4 h-4"></i>Enregistrer
+        </button>
+    </form>
+</div>

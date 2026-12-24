@@ -1,0 +1,246 @@
+@model EzzitMustapha_MVC.Models.ListingDetailsViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = Model.Title;
+    ViewData["ActiveNav"] = "marketplace";
+
+    var cat = MarketplaceDisplay.Category(Model.Category);
+    var since = Model.SellerSince.ToLocalTime().ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"));
+    const string btnOutline = "w-full px-4 py-3 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-100 inline-flex items-center justify-center gap-2 transition";
+}
+
+<div class="w-full space-y-6">
+    <a asp-action="Index" asp-route-mine="@(Model.IsMine ? "true" : null)" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+        <span>@(Model.IsMine ? "Retour à mes annonces" : "Retour à la marketplace")</span>
+    </a>
+
+    <!-- Bandeau d'état, pour le vendeur -->
+    @if (Model.IsHidden)
+    {
+        <div class="bg-neutral-900 text-white rounded-2xl px-4 py-3 text-sm flex items-start gap-2.5">
+            <i data-lucide="shield-off" class="w-4 h-4 mt-0.5 shrink-0"></i>
+            <p>Cette annonce a été retirée par la modération : elle n'est plus visible des autres membres.</p>
+        </div>
+    }
+    else if (Model.IsSold)
+    {
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl px-4 py-3 text-sm flex items-start gap-2.5">
+            <i data-lucide="badge-check" class="w-4 h-4 mt-0.5 shrink-0"></i>
+            <p>Vendue@(Model.SoldAt.HasValue ? $" le {Model.SoldAt.Value.ToLocalTime():dd/MM/yyyy}" : "") : l'annonce n'apparaît plus dans la marketplace.</p>
+        </div>
+    }
+    else if (Model.IsExpired)
+    {
+        <div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl px-4 py-3 text-sm flex items-start gap-2.5">
+            <i data-lucide="clock-alert" class="w-4 h-4 mt-0.5 shrink-0"></i>
+            <p>Annonce expirée le @Model.ExpiresAt.ToLocalTime().ToString("dd/MM/yyyy") : renouvelez-la pour la remettre en ligne @MarketplaceDisplay.ValidityDays jours.</p>
+        </div>
+    }
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ==================== ANNONCE ==================== -->
+        <article class="lg:col-span-8 bg-white border border-neutral-200 rounded-3xl overflow-hidden min-w-0">
+            <div class="h-48 sm:h-56 bg-neutral-50 border-b border-neutral-100 flex items-center justify-center">
+                <i data-lucide="@cat.Icon" class="w-16 h-16 text-neutral-300"></i>
+            </div>
+
+            <div class="p-5 sm:p-7 space-y-4">
+                <div class="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                    <a asp-action="Index" asp-route-category="@Model.Category"
+                       class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-neutral-300 transition">
+                        <i data-lucide="@cat.Icon" class="w-3 h-3"></i>@cat.Label
+                    </a>
+                    @if (Model.Condition != null)
+                    {
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-medium border bg-white text-neutral-700 border-neutral-200">@MarketplaceDisplay.Condition(Model.Condition)</span>
+                    }
+                    <span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>@Model.City</span>
+                    <span aria-hidden="true">·</span>
+                    <time datetime="@Model.CreatedAt.ToString("o")" title="@Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")">Publiée @CommunityDisplay.Ago(Model.CreatedAt)</time>
+                </div>
+
+                <h1 class="text-xl sm:text-2xl font-semibold text-[#0a0a0a] break-words">@Model.Title</h1>
+                <p class="text-2xl sm:text-3xl font-semibold text-[#0a0a0a]">@MarketplaceDisplay.Price(Model.Price)</p>
+
+                <div class="pt-4 border-t border-neutral-100">
+                    <h2 class="text-sm font-semibold text-[#0a0a0a] mb-2">Description</h2>
+                    <div class="text-sm sm:text-base text-neutral-700 font-light leading-relaxed whitespace-pre-line break-words">@Model.Description</div>
+                </div>
+
+                @if (Model.UpdatedAt.HasValue)
+                {
+                    <p class="text-xs text-neutral-400">Mise à jour le @Model.UpdatedAt.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")</p>
+                }
+            </div>
+        </article>
+
+        <!-- ==================== COLONNE DE DROITE ==================== -->
+        <aside class="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
+
+            @if (Model.IsMine)
+            {
+                <!-- Gestion par le vendeur -->
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3" aria-labelledby="manageTitle">
+                    <div>
+                        <h2 id="manageTitle" class="text-base font-semibold text-[#0a0a0a]">Votre annonce</h2>
+                        @if (!Model.IsSold && !Model.IsHidden)
+                        {
+                            <p class="text-xs text-neutral-500 mt-0.5">@MarketplaceDisplay.ExpiresIn(Model.ExpiresAt)@(Model.IsExpired ? "" : $" (le {Model.ExpiresAt.ToLocalTime():dd/MM/yyyy})")</p>
+                        }
+                    </div>
+
+                    @if (Model.InterestedCount > 0)
+                    {
+                        <a asp-controller="Messages" asp-action="Index"
+                           class="w-full px-4 py-3 rounded-xl text-sm font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 inline-flex items-center justify-center gap-2 transition">
+                            <i data-lucide="messages-square" class="w-4 h-4"></i>@Model.InterestedCount personne(s) vous ont écrit
+                        </a>
+                    }
+
+                    @if (!Model.IsSold && !Model.IsHidden)
+                    {
+                        <a asp-action="Edit" asp-route-id="@Model.Id" class="@btnOutline">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>Modifier
+                        </a>
+                        @if (Model.CanRenew)
+                        {
+                            <form asp-action="Renew" asp-route-id="@Model.Id" method="post">
+                                <button type="submit" class="@btnOutline">
+                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>Renouveler @MarketplaceDisplay.ValidityDays jours
+                                </button>
+                            </form>
+                        }
+                        <form asp-action="MarkSold" asp-route-id="@Model.Id" method="post"
+                              data-confirm="L'annonce sera retirée de la marketplace. Vous ne pourrez plus la modifier."
+                              data-confirm-title="Marquer comme vendue ?" data-confirm-ok="Oui, c'est vendu" data-confirm-tone="neutral">
+                            <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] hover:bg-white hover:text-[#0a0a0a] inline-flex items-center justify-center gap-2 transition">
+                                <i data-lucide="badge-check" class="w-4 h-4"></i>Marquer comme vendue
+                            </button>
+                        </form>
+                    }
+
+                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post"
+                          data-confirm="L'annonce sera supprimée définitivement de la marketplace."
+                          data-confirm-title="Supprimer l'annonce ?" data-confirm-ok="Supprimer" data-confirm-tone="danger">
+                        <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-medium text-[#d92d20] hover:bg-[#fef3f2] inline-flex items-center justify-center gap-2 transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>Supprimer
+                        </button>
+                    </form>
+                </section>
+            }
+            else
+            {
+                <!-- Vendeur : pseudo seulement -->
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-4" aria-labelledby="sellerTitle">
+                    <div class="flex items-center gap-3">
+                        <span class="w-11 h-11 rounded-2xl bg-[#0a0a0a] text-white inline-flex items-center justify-center text-sm font-semibold uppercase shrink-0" aria-hidden="true">
+                            @Model.SellerPseudo.Substring(0, 1)
+                        </span>
+                        <div class="min-w-0">
+                            <h2 id="sellerTitle" class="text-base font-semibold text-[#0a0a0a] truncate">@@@Model.SellerPseudo</h2>
+                            <p class="text-xs text-neutral-500">Membre depuis @since · @Model.SellerActiveCount annonce(s) en ligne</p>
+                        </div>
+                    </div>
+
+                    <!-- Contact par la messagerie Nbehni (étape 11c-2) -->
+                    @if (Model.MyConversationId != null)
+                    {
+                        <a asp-controller="Messages" asp-action="Conversation" asp-route-id="@Model.MyConversationId" asp-fragment="fil"
+                           class="w-full px-4 py-3 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] hover:bg-white hover:text-[#0a0a0a] inline-flex items-center justify-center gap-2 transition">
+                            <i data-lucide="messages-square" class="w-4 h-4"></i>Voir ma conversation
+                        </a>
+                    }
+                    else if (!Model.HasPseudo)
+                    {
+                        <a asp-controller="Community" asp-action="Pseudo" asp-route-returnUrl="@Url.Action("Details", new { id = Model.Id })" data-needs-pseudo="reload"
+                           class="w-full px-4 py-3 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] hover:bg-white hover:text-[#0a0a0a] inline-flex items-center justify-center gap-2 transition">
+                            <i data-lucide="message-circle" class="w-4 h-4"></i>Contacter le vendeur
+                        </a>
+                        <p class="text-[11px] text-neutral-400 text-center -mt-2">Choisissez d'abord un pseudo : c'est le seul nom que le vendeur verra.</p>
+                    }
+                    else
+                    {
+                        <form asp-action="Contact" asp-route-id="@Model.Id" method="post" class="space-y-2" data-disable-on-submit>
+                            <label for="contactMessage" class="block text-xs font-semibold text-[#0a0a0a]">Votre message au vendeur</label>
+                            <textarea id="contactMessage" name="message" rows="3" maxlength="300" required
+                                      class="nb-input resize-none">@Model.DefaultMessage</textarea>
+                            <button type="submit"
+                                    class="w-full px-4 py-3 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] hover:bg-white hover:text-[#0a0a0a] inline-flex items-center justify-center gap-2 transition disabled:opacity-60">
+                                <i data-lucide="send" class="w-4 h-4"></i>Contacter le vendeur
+                            </button>
+                            <p class="text-[11px] text-neutral-400 text-center">Par la messagerie Nbehni : le vendeur ne voit que votre pseudo.</p>
+                        </form>
+                    }
+
+                    <button type="button" class="w-full px-4 py-2 rounded-xl text-xs font-medium text-neutral-500 hover:text-[#d92d20] hover:bg-[#fef3f2] inline-flex items-center justify-center gap-1.5 transition"
+                            data-report-url="@Url.Action("Report", new { id = Model.Id })" data-report-what="cette annonce">
+                        <i data-lucide="flag" class="w-3.5 h-3.5"></i>Signaler l'annonce
+                    </button>
+                </section>
+            }
+
+            <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6" aria-labelledby="relatedTitle">
+                <h2 id="relatedTitle" class="text-sm font-semibold text-[#0a0a0a] inline-flex items-center gap-2">
+                    <i data-lucide="@cat.Icon" class="w-4 h-4"></i>Aussi dans « @cat.Label »
+                </h2>
+                @if (Model.Related.Count == 0)
+                {
+                    <p class="text-sm text-neutral-500 font-light mt-3">Aucune autre annonce dans cette catégorie pour le moment.</p>
+                }
+                else
+                {
+                    <ul class="mt-3 divide-y divide-neutral-100">
+                        @foreach (var r in Model.Related)
+                        {
+                            <li>
+                                <a asp-action="Details" asp-route-id="@r.Id" class="block py-3 group">
+                                    <span class="block text-sm font-medium text-[#0a0a0a] group-hover:underline line-clamp-2 break-words">@r.Title</span>
+                                    <span class="block text-xs text-neutral-500 mt-1">@MarketplaceDisplay.Price(r.Price) · @r.City · @CommunityDisplay.Ago(r.CreatedAt)</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+                <a asp-action="Index" asp-route-category="@Model.Category"
+                   class="mt-2 text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+                    Voir toute la catégorie<i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </a>
+            </section>
+
+            <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3 text-sm text-neutral-600">
+                <h2 class="text-sm font-semibold text-[#0a0a0a] inline-flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4"></i>Acheter en sécurité</h2>
+                <ul class="space-y-2 list-disc ps-5 font-light">
+                    <li>Voyez l'objet avant de payer, dans un lieu public.</li>
+                    <li>N'envoyez jamais d'acompte à l'avance.</li>
+                    <li>Gardez vos échanges sur la messagerie Nbehni.</li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+</div>
+
+@{ ViewData["ReportReasons"] = ReportDisplay.ListingReasons; }
+@if (!Model.IsMine)
+{
+    <partial name="~/Views/Community/_ReportModal.cshtml" />
+    @if (!Model.HasPseudo)
+    {
+        <partial name="~/Views/Community/_PseudoModal.cshtml" />
+    }
+}
+
+@section Scripts {
+    <script src="~/js/community.js" defer asp-append-version="true"></script>
+    <script>
+        // Bouton désactivé à l'envoi (évite deux messages identiques)
+        document.querySelectorAll('form[data-disable-on-submit]').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                var btn = form.querySelector('button[type="submit"]');
+                if (btn) btn.disabled = true;
+            });
+        });
+    </script>
+}

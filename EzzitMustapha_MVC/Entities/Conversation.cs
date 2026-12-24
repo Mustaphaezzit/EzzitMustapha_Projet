@@ -11,6 +11,8 @@ public class Conversation : Base
 
     public int? AlertId { get; set; }
     public VehicleAlert? Alert { get; set; }
+    public int? ListingId { get; set; }                     // conversation de la marketplace (étape 11c-2)
+    public Listing? Listing { get; set; }
     public int? ScannerSessionId { get; set; }
     public ScannerSession? ScannerSession { get; set; }
 

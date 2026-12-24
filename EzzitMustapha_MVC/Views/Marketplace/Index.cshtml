@@ -1,0 +1,200 @@
+@model EzzitMustapha_MVC.Models.ListingListViewModel
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = Model.Mine ? "Mes annonces" : "Marketplace";
+    ViewData["ActiveNav"] = "marketplace";
+
+    const string pillOn = "bg-[#0a0a0a] text-white border-[#0a0a0a]";
+    const string pillOff = "bg-white text-neutral-600 border-neutral-200 hover:text-[#0a0a0a] hover:border-neutral-300";
+    const string inputClass = "nb-input";
+    bool filtered = Model.Category != null || Model.City != null || Model.Search != null;
+}
+
+<div class="w-full space-y-6">
+
+    <!-- ==================== EN-TÊTE ==================== -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-[#0a0a0a]">Marketplace</h1>
+            <p class="text-sm text-neutral-500 font-light mt-0.5">
+                Pièces, accessoires, services et véhicules entre conducteurs. Seul le pseudo du vendeur est visible.
+            </p>
+        </div>
+        <a asp-action="Create" data-needs-pseudo="@(Model.HasPseudo ? null : "")"
+           class="self-start sm:self-auto px-4 py-2.5 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center gap-2 whitespace-nowrap hover:bg-white hover:text-[#0a0a0a] transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Déposer une annonce</span>
+        </a>
+    </div>
+
+    <!-- ==================== ONGLETS ==================== -->
+    <nav class="flex flex-wrap gap-2" aria-label="Annonces">
+        <a asp-action="Index" aria-current="@(!Model.Mine ? "page" : null)"
+           class="px-3.5 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border transition @(!Model.Mine ? pillOn : pillOff)">
+            <i data-lucide="store" class="w-4 h-4"></i><span>Toutes les annonces</span>
+        </a>
+        <a asp-action="Index" asp-route-mine="true" aria-current="@(Model.Mine ? "page" : null)"
+           class="px-3.5 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border transition @(Model.Mine ? pillOn : pillOff)">
+            <i data-lucide="user-round" class="w-4 h-4"></i><span>Mes annonces</span>
+            <span class="text-xs font-semibold px-1.5 py-0.5 rounded-md @(Model.Mine ? "bg-white/15" : "bg-neutral-100 text-neutral-500")">@Model.MyCount</span>
+        </a>
+    </nav>
+
+    <!-- ==================== FILTRES (formulaire GET : les filtres restent dans l'adresse) ==================== -->
+    <form asp-action="Index" method="get" class="bg-white border border-neutral-200 rounded-3xl p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+        @if (Model.Mine)
+        {
+            <input type="hidden" name="mine" value="true" />
+        }
+        <div class="lg:col-span-5">
+            <label for="q" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Rechercher</label>
+            <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="q" name="q" value="@Model.Search" maxlength="60" class="@inputClass nb-input--icon" placeholder="Ex : pneus, autoradio, vidange…" />
+            </div>
+        </div>
+        <div class="lg:col-span-3">
+            <label for="category" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Catégorie</label>
+            <select id="category" name="category" class="@inputClass">
+                <option value="">Toutes</option>
+                @foreach (var c in MarketplaceDisplay.Categories)
+                {
+                    <option value="@c" selected="@(Model.Category == c)">@MarketplaceDisplay.Category(c).Label</option>
+                }
+            </select>
+        </div>
+        <div class="lg:col-span-2">
+            <label for="city" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Ville</label>
+            <select id="city" name="city" class="@inputClass">
+                <option value="">Toutes</option>
+                @foreach (var city in MarketplaceDisplay.Cities)
+                {
+                    <option value="@city" selected="@(Model.City == city)">@city</option>
+                }
+            </select>
+        </div>
+        <div class="lg:col-span-2 flex gap-2">
+            <button type="submit" class="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition">
+                <i data-lucide="filter" class="w-4 h-4"></i>Filtrer
+            </button>
+            @if (filtered)
+            {
+                <a asp-action="Index" asp-route-mine="@(Model.Mine ? "true" : null)" title="Effacer les filtres" aria-label="Effacer les filtres"
+                   class="px-3 py-2.5 rounded-xl border border-neutral-300 text-neutral-600 hover:border-[#0a0a0a] hover:text-[#0a0a0a] inline-flex items-center transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </a>
+            }
+        </div>
+    </form>
+
+    <!-- ==================== ANNONCES ==================== -->
+    @if (Model.Items.Count == 0)
+    {
+        <section class="bg-white border border-neutral-200 rounded-3xl p-10 text-center">
+            <span class="w-14 h-14 rounded-2xl bg-neutral-100 text-neutral-500 inline-flex items-center justify-center mb-4">
+                <i data-lucide="@(Model.Mine ? "package-open" : "store")" class="w-7 h-7"></i>
+            </span>
+            <h2 class="text-base font-semibold text-[#0a0a0a]">
+                @(filtered ? "Aucune annonce ne correspond" : Model.Mine ? "Vous n'avez pas encore d'annonce" : "Aucune annonce pour le moment")
+            </h2>
+            <p class="text-sm text-neutral-500 font-light mt-1">
+                @(filtered ? "Essayez une autre catégorie ou une autre ville." : "Vendez une pièce, un accessoire ou proposez un service aux autres conducteurs.")
+            </p>
+        </section>
+    }
+    else
+    {
+        <ul class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4" aria-label="Annonces">
+            @foreach (var l in Model.Items)
+            {
+                var cat = MarketplaceDisplay.Category(l.Category);
+                <li>
+                    <a asp-action="Details" asp-route-id="@l.Id"
+                       class="group h-full bg-white border border-neutral-200 rounded-3xl overflow-hidden flex flex-col hover:border-neutral-300 hover:shadow-sm transition @(l.IsSold || l.IsExpired || l.IsHidden ? "opacity-70" : "")">
+                        <!-- Vignette (les photos arriveront en 11d) -->
+                        <div class="relative h-32 bg-neutral-50 border-b border-neutral-100 flex items-center justify-center">
+                            <i data-lucide="@cat.Icon" class="w-10 h-10 text-neutral-300 group-hover:text-neutral-400 transition"></i>
+                            <span class="absolute top-3 left-3 text-[11px] font-medium px-2 py-0.5 rounded-full border bg-white text-neutral-700 border-neutral-200 inline-flex items-center gap-1">
+                                <i data-lucide="@cat.Icon" class="w-3 h-3"></i>@cat.Label
+                            </span>
+                            @if (l.IsHidden)
+                            {
+                                <span class="absolute top-3 right-3 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-neutral-800 text-white">Retirée</span>
+                            }
+                            else if (l.IsSold)
+                            {
+                                <span class="absolute top-3 right-3 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-600 text-white">Vendue</span>
+                            }
+                            else if (l.IsExpired)
+                            {
+                                <span class="absolute top-3 right-3 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500 text-white">Expirée</span>
+                            }
+                        </div>
+
+                        <div class="p-4 sm:p-5 flex-1 flex flex-col gap-2">
+                            <p class="text-lg font-semibold text-[#0a0a0a]">@MarketplaceDisplay.Price(l.Price)</p>
+                            <h2 class="text-sm font-medium text-neutral-800 line-clamp-2 break-words group-hover:underline underline-offset-2">@l.Title</h2>
+                            <div class="mt-auto pt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500">
+                                <span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>@l.City</span>
+                                @if (l.Condition != null)
+                                {
+                                    <span>@MarketplaceDisplay.Condition(l.Condition)</span>
+                                }
+                                <span>@CommunityDisplay.Ago(l.CreatedAt)</span>
+                            </div>
+                            <p class="text-xs text-neutral-500">
+                                @if (l.IsMine)
+                                {
+                                    <span class="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-600">Vous</span>
+                                    @if (!l.IsSold && !l.IsHidden)
+                                    {
+                                        <span class="ms-1">· @MarketplaceDisplay.ExpiresIn(l.ExpiresAt)</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span>@@@l.SellerPseudo</span>
+                                }
+                            </p>
+                        </div>
+                    </a>
+                </li>
+            }
+        </ul>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm" aria-label="Pagination">
+                <span class="text-neutral-500">Page @Model.Page sur @Model.TotalPages · @Model.TotalCount annonce(s)</span>
+                <div class="flex gap-2">
+                    @if (Model.Page > 1)
+                    {
+                        <a asp-action="Index" asp-route-category="@Model.Category" asp-route-city="@Model.City" asp-route-q="@Model.Search"
+                           asp-route-mine="@(Model.Mine ? "true" : null)" asp-route-page="@(Model.Page - 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>Précédente
+                        </a>
+                    }
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <a asp-action="Index" asp-route-category="@Model.Category" asp-route-city="@Model.City" asp-route-q="@Model.Search"
+                           asp-route-mine="@(Model.Mine ? "true" : null)" asp-route-page="@(Model.Page + 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                            Suivante<i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </a>
+                    }
+                </div>
+            </nav>
+        }
+    }
+</div>
+
+@if (!Model.HasPseudo)
+{
+    <partial name="~/Views/Community/_PseudoModal.cshtml" />
+}
+
+@section Scripts {
+    <script src="~/js/community.js" defer asp-append-version="true"></script>
+}

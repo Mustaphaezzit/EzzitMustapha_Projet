@@ -1,4 +1,4 @@
-namespace EzzitMustapha_MVC.Models
+﻿namespace EzzitMustapha_MVC.Models
 {
     // Messagerie de l'espace connecté. Le propriétaire reste toujours « Conducteur » pour l'autre personne ;
     // le scanner n'est nommé que s'il a choisi d'envoyer avec son compte (nom seulement).
@@ -18,6 +18,7 @@ namespace EzzitMustapha_MVC.Models
     public class ConversationListItem
     {
         public int Id { get; set; }
+        public bool IsListing { get; set; }            // marketplace : VehicleName = titre de l'annonce, AmOwner = je suis le vendeur
         public bool AmOwner { get; set; }
         public string CounterpartName { get; set; } = "";
         public bool CounterpartAnonymous { get; set; }
@@ -48,5 +49,14 @@ namespace EzzitMustapha_MVC.Models
         public DateTime? ExpiresAt { get; set; }
         public bool JustSent { get; set; }
         public List<ChatMessageItem> Messages { get; set; } = new();
+
+        // Marketplace (étape 11c-2) ; AmOwner = je suis le vendeur
+        public bool IsListing { get; set; }
+        public int ListingId { get; set; }
+        public string ListingTitle { get; set; } = "";
+        public string ListingPrice { get; set; } = "";
+        public string ListingCity { get; set; } = "";
+        public string? ListingState { get; set; }      // « Vendue », « Expirée », « Retirée… » ; null = en ligne
+        public bool ListingVisible { get; set; }
     }
 }

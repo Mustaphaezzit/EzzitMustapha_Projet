@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using EzzitMustapha_MVC.Entities.Enums;
 
@@ -8,6 +8,7 @@ namespace EzzitMustapha_MVC.Entities;
 public class User : Base
 {
     [MaxLength(150)] public string FullName { get; set; } = "";
+    [MaxLength(20)] public string? Pseudo { get; set; }                // nom public dans la communauté (étape 11), jamais FullName
     [MaxLength(20)] public string PhoneNumber { get; set; } = "";      // format +2126xxxxxxxx
     public bool PhoneConfirmed { get; set; }                           // true après le code OTP
     [MaxLength(150)] public string? Email { get; set; }
