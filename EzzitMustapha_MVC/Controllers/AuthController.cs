@@ -65,8 +65,8 @@ namespace EzzitMustapha_MVC.Controllers
         {
             return role switch
             {
-                UserRole.Admin => RedirectToAction("Index", "Admin"),
-                UserRole.Moderator => RedirectToAction("Index", "Moderator"),
+                UserRole.Admin => RedirectToAction("Index", "AdminDashboard"),
+                UserRole.Moderator => RedirectToAction("Index", "AdminDashboard"),
                 _ => RedirectToAction("Index", "Dashboard")
             };
         }
