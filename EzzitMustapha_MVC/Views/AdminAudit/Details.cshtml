@@ -1,0 +1,133 @@
+@model EzzitMustapha_MVC.Models.AdminAuditDetailsViewModel
+@{
+    var e = Model.Entry;
+    bool danger = AdminAuditDisplay.IsDanger(e.Action);
+    ViewData["Title"] = "Entrée du journal #" + e.Id;
+    ViewData["ActiveNav"] = "admin-audit";
+    var french = new System.Globalization.CultureInfo("fr-FR");
+}
+
+<div class="w-full space-y-6">
+    <a asp-action="Index" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i><span>Retour au journal</span>
+    </a>
+
+    <div class="flex items-start gap-4">
+        <span class="w-12 h-12 rounded-2xl inline-flex items-center justify-center shrink-0 @(danger ? "bg-[#fef3f2] text-[#d92d20]" : "bg-neutral-100 text-neutral-600")">
+            <i data-lucide="@AdminAuditDisplay.ActionIcon(e.Action)" class="w-6 h-6"></i>
+        </span>
+        <div class="min-w-0">
+            <h1 class="text-2xl font-semibold text-[#0a0a0a]">@AdminAuditDisplay.ActionLabel(e.Action)</h1>
+            <p class="text-sm text-neutral-500 font-light mt-0.5 flex items-center gap-1.5">
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i>Entrée #@e.Id · lecture seule, ne peut être ni modifiée ni supprimée
+            </p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ==================== L'ENTRÉE ==================== -->
+        <section class="lg:col-span-7 bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6" aria-labelledby="entryTitle">
+            <h2 id="entryTitle" class="text-base font-semibold text-[#0a0a0a] mb-4">Détails de l'entrée</h2>
+            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div>
+                    <dt class="text-xs text-neutral-500">Date et heure</dt>
+                    <dd class="mt-0.5"><time datetime="@e.CreatedAt.ToString("o")">@e.CreatedAt.ToLocalTime().ToString("dddd dd MMMM yyyy à HH:mm:ss", french)</time></dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-neutral-500">Code de l'action</dt>
+                    <dd class="mt-0.5 font-mono text-xs bg-neutral-50 border border-neutral-200 rounded-md px-2 py-1 inline-block">@e.Action</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-neutral-500">Auteur</dt>
+                    <dd class="mt-0.5">
+                        @if (e.ActorId.HasValue && e.ActorName.Length > 0)
+                        {
+                            <a asp-controller="AdminUsers" asp-action="Details" asp-route-id="@e.ActorId" class="font-medium text-[#0a0a0a] hover:underline underline-offset-2">@e.ActorName</a>
+                            @if (e.ActorRole.HasValue)
+                            {
+                                <span class="ms-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md border border-neutral-200 bg-neutral-50 text-neutral-600">@AdminAuditDisplay.RoleLabel(e.ActorRole.Value)</span>
+                            }
+                            @if (Model.ActorDeleted)
+                            {
+                                <span class="block text-xs text-neutral-500 mt-0.5">compte dans la corbeille</span>
+                            }
+                            else if (Model.ActorEmail != null)
+                            {
+                                <span class="block text-xs text-neutral-500 mt-0.5 break-all">@Model.ActorEmail</span>
+                            }
+                        }
+                        else if (e.ActorId.HasValue)
+                        {
+                            <span class="text-neutral-500">Compte #@e.ActorId (supprimé définitivement)</span>
+                        }
+                        else
+                        {
+                            <span class="text-neutral-500">Système</span>
+                        }
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-neutral-500">Objet visé</dt>
+                    <dd class="mt-0.5">
+                        @if (e.EntityId.HasValue)
+                        {
+                            <partial name="_AuditObjectLink" model="e" />
+                            @if (!string.IsNullOrEmpty(Model.TargetLabel))
+                            {
+                                <span class="block text-xs text-neutral-500 mt-0.5">@Model.TargetLabel</span>
+                            }
+                        }
+                        else
+                        {
+                            <span>@AdminAuditDisplay.EntityLabel(e.EntityName)</span>
+                        }
+                    </dd>
+                </div>
+                <div class="sm:col-span-2">
+                    <dt class="text-xs text-neutral-500">Précisions</dt>
+                    <dd class="mt-0.5 break-words">@(string.IsNullOrEmpty(e.Details) ? "—" : e.Details)</dd>
+                </div>
+            </dl>
+        </section>
+
+        <div class="lg:col-span-5 space-y-6">
+
+            <!-- ==================== MÊME OBJET ==================== -->
+            <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6">
+                <h2 class="text-base font-semibold text-[#0a0a0a] mb-3">Autres décisions sur cet objet</h2>
+                @if (Model.SameObject.Count == 0)
+                {
+                    <p class="text-sm text-neutral-500 font-light">Aucune autre entrée sur cet objet.</p>
+                }
+                else
+                {
+                    <ol class="space-y-2.5 text-sm">
+                        @foreach (var o in Model.SameObject)
+                        {
+                            <li><partial name="_AuditShortRow" model="o" /></li>
+                        }
+                    </ol>
+                }
+            </section>
+
+            <!-- ==================== MÊME AUTEUR ==================== -->
+            <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6">
+                <h2 class="text-base font-semibold text-[#0a0a0a] mb-3">Dernières actions du même auteur</h2>
+                @if (Model.SameActor.Count == 0)
+                {
+                    <p class="text-sm text-neutral-500 font-light">Aucune autre action de cet auteur.</p>
+                }
+                else
+                {
+                    <ol class="space-y-2.5 text-sm">
+                        @foreach (var o in Model.SameActor)
+                        {
+                            <li><partial name="_AuditShortRow" model="o" /></li>
+                        }
+                    </ol>
+                }
+            </section>
+        </div>
+    </div>
+</div>

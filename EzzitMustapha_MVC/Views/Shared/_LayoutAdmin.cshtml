@@ -18,7 +18,8 @@
         (Key: "admin-vehicles",   Controller: "AdminVehicles",  Action: "Index", Icon: "file-check",       Label: "Véhicules à valider", Soon: false, AdminOnly: false),
         (Key: "admin-moderation", Controller: "AdminModeration", Action: "Index", Icon: "shield-alert",    Label: "Modération",          Soon: false, AdminOnly: false),
         (Key: "admin-scanners",   Controller: "AdminScanners",  Action: "Index", Icon: "ban",              Label: "Liste noire",         Soon: false, AdminOnly: false),
-        (Key: "admin-users",      Controller: "AdminUsers",     Action: "Index", Icon: "users",            Label: "Utilisateurs",        Soon: false, AdminOnly: true)
+        (Key: "admin-users",      Controller: "AdminUsers",     Action: "Index", Icon: "users",            Label: "Utilisateurs",        Soon: false, AdminOnly: true),
+        (Key: "admin-audit",      Controller: "AdminAudit",     Action: "Index", Icon: "scroll-text",      Label: "Journal d'audit",     Soon: false, AdminOnly: true)
     }.Where(i => !i.AdminOnly || isAdmin).ToArray();
 
     string NavClass(string key) => key == activeNav

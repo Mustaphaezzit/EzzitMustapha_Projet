@@ -1,0 +1,158 @@
+@model List<EzzitMustapha_MVC.Models.AdminAuditItem>
+@using EzzitMustapha_MVC.Entities.Enums
+@{
+    ViewData["Title"] = "Journal d'audit";
+    ViewData["ActiveNav"] = "admin-audit";
+
+    string? type = ViewBag.Type;
+    string? entity = ViewBag.Entity;
+    string period = ViewBag.Period;
+    bool staff = ViewBag.Staff;
+    int currentPage = ViewBag.Page;
+    int totalPages = ViewBag.TotalPages;
+
+    // La case cochée est gardée dans les liens de pagination
+    string? staffRoute = null;
+    if (staff) staffRoute = "true";
+}
+
+<div class="w-full space-y-6">
+
+    <div>
+        <h1 class="text-2xl font-semibold text-[#0a0a0a]">Journal d'audit</h1>
+        <p class="text-sm text-neutral-500 font-light mt-0.5 flex items-center gap-1.5">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            Chaque décision est inscrite ici et ne peut être ni modifiée ni supprimée. Aucun motif ni donnée personnelle n'y figure.
+        </p>
+    </div>
+
+    <!-- ==================== FILTRES ==================== -->
+    <form asp-action="Index" method="get" id="auditFilters" class="bg-white border border-neutral-200 rounded-3xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+        <div>
+            <label for="type" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Action</label>
+            <select id="type" name="type">
+                <option value="">Toutes</option>
+                @foreach (var code in AdminAuditDisplay.Actions)
+                {
+                    <option value="@code" selected="@(code == type)">@AdminAuditDisplay.ActionLabel(code)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="entity" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Objet</label>
+            <select id="entity" name="entity">
+                <option value="">Tous</option>
+                @foreach (var code in AdminAuditDisplay.Entities)
+                {
+                    <option value="@code" selected="@(code == entity)">@AdminAuditDisplay.EntityLabel(code)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="period" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Période</label>
+            <select id="period" name="period">
+                <option value="7" selected="@(period == "7")">7 derniers jours</option>
+                <option value="30" selected="@(period == "30")">30 derniers jours</option>
+                <option value="all" selected="@(period == "all")">Tout</option>
+            </select>
+        </div>
+        <label class="flex items-center gap-2.5 px-3.5 rounded-xl border border-neutral-300 text-sm cursor-pointer min-h-[2.75rem] has-[:checked]:border-[#0a0a0a]">
+            <input type="checkbox" name="staff" value="true" checked="@staff" class="accent-[#0a0a0a] w-4 h-4" />
+            <span>Équipe seulement</span>
+        </label>
+        <noscript><button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200">Filtrer</button></noscript>
+    </form>
+
+    <p class="text-sm text-neutral-500">@ViewBag.TotalCount entrée(s)</p>
+
+    @if (Model.Count == 0)
+    {
+        <section class="bg-white border border-neutral-200 rounded-3xl p-10 text-center">
+            <span class="w-14 h-14 rounded-2xl bg-neutral-100 text-neutral-500 inline-flex items-center justify-center mb-4">
+                <i data-lucide="scroll-text" class="w-7 h-7"></i>
+            </span>
+            <h2 class="text-base font-semibold text-[#0a0a0a]">Aucune entrée</h2>
+            <p class="text-sm text-neutral-500 font-light mt-1">Changez les filtres ou la période.</p>
+        </section>
+    }
+    else
+    {
+        <!-- ==================== ENTRÉES ==================== -->
+        <ol class="bg-white border border-neutral-200 rounded-3xl divide-y divide-neutral-100 overflow-hidden">
+            @foreach (var a in Model)
+            {
+                bool danger = AdminAuditDisplay.IsDanger(a.Action);
+                bool fromStaff = a.ActorRole == UserRole.Admin || a.ActorRole == UserRole.Moderator;
+
+                <li class="px-5 py-3.5 flex items-start gap-3.5">
+                    <span class="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 @(danger ? "bg-[#fef3f2] text-[#d92d20]" : "bg-neutral-100 text-neutral-600")">
+                        <i data-lucide="@AdminAuditDisplay.ActionIcon(a.Action)" class="w-4 h-4"></i>
+                    </span>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm">
+                            <span class="font-medium text-[#0a0a0a]">@AdminAuditDisplay.ActionLabel(a.Action)</span>
+                            @if (a.EntityId.HasValue)
+                            {
+                                <span class="text-neutral-500">·</span>
+                                <partial name="_AuditObjectLink" model="a" />
+                            }
+                            @if (!string.IsNullOrEmpty(a.Details))
+                            {
+                                <span class="text-neutral-500">(@a.Details)</span>
+                            }
+                        </p>
+                        <p class="text-xs text-neutral-500 mt-0.5">
+                            @if (a.ActorId.HasValue && a.ActorName.Length > 0)
+                            {
+                                <span>par </span>
+                                <a asp-controller="AdminUsers" asp-action="Details" asp-route-id="@a.ActorId" class="hover:underline underline-offset-2">@a.ActorName</a>
+                                @if (fromStaff)
+                                {
+                                    <span class="ms-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md border border-neutral-200 bg-neutral-50 text-neutral-600">@AdminAuditDisplay.RoleLabel(a.ActorRole!.Value)</span>
+                                }
+                            }
+                            else
+                            {
+                                <span>par le système</span>
+                            }
+                        </p>
+                    </div>
+                    <div class="flex flex-col items-end gap-1.5 shrink-0">
+                        <time class="text-xs text-neutral-400 whitespace-nowrap" datetime="@a.CreatedAt.ToString("o")">@a.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</time>
+                        <a asp-action="Details" asp-route-id="@a.Id" class="text-xs font-medium px-2.5 py-1 rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1 transition"><i data-lucide="eye" class="w-3.5 h-3.5"></i>Voir le détail</a>
+                    </div>
+                </li>
+            }
+        </ol>
+
+        <!-- ==================== PAGINATION ==================== -->
+        @if (totalPages > 1)
+        {
+            <nav class="flex items-center justify-between gap-3 text-sm" aria-label="Pagination">
+                <span class="text-neutral-500">Page @currentPage sur @totalPages</span>
+                <div class="flex gap-2">
+                    @if (currentPage > 1)
+                    {
+                        <a asp-action="Index" asp-route-type="@type" asp-route-entity="@entity" asp-route-period="@period" asp-route-staff="@staffRoute" asp-route-page="@(currentPage - 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition"><i data-lucide="chevron-left" class="w-4 h-4"></i>Précédente</a>
+                    }
+                    @if (currentPage < totalPages)
+                    {
+                        <a asp-action="Index" asp-route-type="@type" asp-route-entity="@entity" asp-route-period="@period" asp-route-staff="@staffRoute" asp-route-page="@(currentPage + 1)"
+                           class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">Suivante<i data-lucide="chevron-right" class="w-4 h-4"></i></a>
+                    }
+                </div>
+            </nav>
+        }
+    }
+</div>
+
+@section Scripts {
+    <script>
+        // Les filtres s'appliquent dès qu'une valeur change
+        (function () {
+            var form = document.getElementById('auditFilters');
+            form.addEventListener('change', function () { form.submit(); });
+        })();
+    </script>
+}

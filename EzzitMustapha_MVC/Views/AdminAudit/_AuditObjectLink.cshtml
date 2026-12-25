@@ -1,0 +1,20 @@
+@model EzzitMustapha_MVC.Models.AdminAuditItem
+@* Lien vers l'objet visé par une entrée du journal *@
+@switch (Model.EntityName)
+{
+    case "User":
+        <a asp-controller="AdminUsers" asp-action="Details" asp-route-id="@Model.EntityId" class="text-neutral-700 hover:underline underline-offset-2">compte #@Model.EntityId</a>
+        break;
+    case "Vehicle":
+        <a asp-controller="AdminVehicles" asp-action="Review" asp-route-id="@Model.EntityId" class="text-neutral-700 hover:underline underline-offset-2">véhicule #@Model.EntityId</a>
+        break;
+    case "Report":
+        <a asp-controller="AdminModeration" asp-action="Review" asp-route-id="@Model.EntityId" class="text-neutral-700 hover:underline underline-offset-2">signalement #@Model.EntityId</a>
+        break;
+    case "ScannerSession":
+        <a asp-controller="AdminScanners" asp-action="Index" asp-route-filter="all" class="text-neutral-700 hover:underline underline-offset-2">session #@Model.EntityId</a>
+        break;
+    default:
+        <span class="text-neutral-700">@AdminAuditDisplay.EntityLabel(Model.EntityName).ToLowerInvariant() #@Model.EntityId</span>
+        break;
+}
