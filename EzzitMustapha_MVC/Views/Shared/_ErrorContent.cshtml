@@ -1,0 +1,75 @@
+@using System.Security.Claims
+@model ErrorViewModel
+@* Contenu commun des pages d'erreur : Error (404, 400, 429...), AccessDenied (403), ServerError (500) *@
+@{
+    bool isAuth = User.Identity != null && User.Identity.IsAuthenticated;
+    string? role = User.FindFirstValue(ClaimTypes.Role);
+    string dashboardController = "Dashboard";
+    if (role == "Admin" || role == "Moderator")
+    {
+        dashboardController = "AdminDashboard";
+    }
+    bool loginNeeded = Model.StatusCode == 401 || Model.StatusCode == 403;
+}
+
+<section class="relative overflow-hidden">
+    <div class="pointer-events-none select-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
+        <span class="text-[11rem] sm:text-[16rem] lg:text-[20rem] font-bold leading-none tracking-tighter text-neutral-100">@Model.StatusCode</span>
+    </div>
+
+    <div class="relative max-w-xl mx-auto px-5 sm:px-6 py-20 sm:py-28 text-center">
+        <h1 class="text-3xl sm:text-4xl font-semibold tracking-tight text-[#0a0a0a]">@Model.Title</h1>
+        <p class="mt-4 text-base text-neutral-500 font-light leading-relaxed">@Model.Message</p>
+
+        <div class="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3">
+            @if (isAuth)
+            {
+                <a asp-controller="@dashboardController" asp-action="Index"
+                   class="w-full sm:w-auto px-5 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    Retour au dashboard
+                </a>
+            }
+            else if (loginNeeded)
+            {
+                <a asp-controller="Auth" asp-action="Index"
+                   class="w-full sm:w-auto px-5 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition">
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    Se connecter
+                </a>
+            }
+            else
+            {
+                <a asp-controller="Home" asp-action="Index"
+                   class="w-full sm:w-auto px-5 py-3 text-sm font-medium text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] rounded-xl inline-flex items-center justify-center gap-2 hover:bg-white hover:text-[#0a0a0a] transition">
+                    <i data-lucide="home" class="w-4 h-4"></i>
+                    Retour à l'accueil
+                </a>
+            }
+            <button type="button" id="errorBackBtn"
+                    class="w-full sm:w-auto px-5 py-3 text-sm font-medium text-[#0a0a0a] border-[1.5px] border-neutral-300 rounded-xl inline-flex items-center justify-center gap-2 hover:border-[#0a0a0a] transition">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                Page précédente
+            </button>
+        </div>
+
+        @if (Model.StatusCode >= 500 && Model.ShowRequestId)
+        {
+            <p class="mt-10 text-xs text-neutral-400">
+                Référence à donner au support : <code class="font-mono">@Model.RequestId</code>
+            </p>
+        }
+    </div>
+</section>
+
+<script>
+    (function () {
+        var btn = document.getElementById('errorBackBtn');
+        if (!btn) return;
+        // Lien ouvert directement (pas d'historique) : retour à l'accueil
+        btn.addEventListener('click', function () {
+            if (window.history.length > 1) window.history.back();
+            else window.location.href = '/';
+        });
+    })();
+</script>

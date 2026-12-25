@@ -1,0 +1,7 @@
+@model ErrorViewModel
+@{
+    // Page 500 : exception non gérée ou réponse 5xx vide
+    ViewData["Title"] = Model.Title;
+}
+
+<partial name="_ErrorContent" model="Model" />

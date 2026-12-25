@@ -1,6 +1,8 @@
 using DotNetEnv;
 using EzzitMustapha_MVC.Data;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
 Env.Load();
@@ -25,6 +27,19 @@ builder.Services.AddAuthentication(options =>
     options.AccessDeniedPath = "/Auth/AccessDenied";
     options.ExpireTimeSpan = TimeSpan.FromDays(7);
     options.SlidingExpiration = true;
+
+    // Cookie illisible par JavaScript. SameSite=Lax (et non Strict) : nécessaire au retour de Google / GitHub.
+    options.Cookie.Name = "Nbehni.Auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    if (builder.Environment.IsDevelopment())
+    {
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    }
+    else
+    {
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;   // en ligne : envoyé seulement en HTTPS
+    }
 })
 .AddGoogle(options =>
 {
@@ -32,6 +47,8 @@ builder.Services.AddAuthentication(options =>
     options.ClientId = builder.Configuration["Authentication:Google:ClientId"]!;
     options.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]!;
     options.CallbackPath = "/signin-google";
+    options.CorrelationCookie.SameSite = SameSiteMode.None;
+    options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
 })
 .AddGitHub(options =>
 {
@@ -40,7 +57,38 @@ builder.Services.AddAuthentication(options =>
     options.ClientSecret = builder.Configuration["Authentication:GitHub:ClientSecret"]!;
     options.CallbackPath = "/signin-github";
     options.Scope.Add("user:email");
+    options.CorrelationCookie.SameSite = SameSiteMode.None;
+    options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
 });
+
+// Clés des cookies et de l'antiforgery gardées dans App_Data/Keys (ignoré par git).
+// Sans cela, chaque redémarrage déconnecte tout le monde et invalide les formulaires ouverts.
+builder.Services.AddDataProtection()
+    .SetApplicationName("Nbehni")
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "App_Data", "Keys")));
+
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.Name = "Nbehni.Antiforgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    // SameAsRequest : avec Always, un proxy qui parle en HTTP ferait échouer chaque formulaire.
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+});
+
+// Derrière un proxy (IIS, Nginx, ngrok...), la vraie adresse et le HTTPS arrivent dans X-Forwarded-*.
+// Activé seulement si "App:BehindProxy" vaut true.
+bool behindProxy = builder.Configuration.GetValue<bool>("App:BehindProxy");
+if (behindProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+        options.ForwardLimit = 1;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
 
 builder.Services.AddScoped<EzzitMustapha_MVC.Services.EmailService>();
 builder.Services.AddSingleton<EzzitMustapha_MVC.Services.DocumentStorage>();
@@ -64,6 +112,35 @@ builder.Services.AddHttpClient(EzzitMustapha_MVC.Services.AlertRewriteService.Ht
 builder.Services.AddScoped<EzzitMustapha_MVC.Services.AlertRewriteService>();
 
 var app = builder.Build();
+
+if (behindProxy)
+{
+    app.UseForwardedHeaders();   // en premier : la suite voit la vraie adresse et le vrai schéma
+}
+
+// En-têtes de sécurité sur toutes les réponses
+app.Use((context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";   // le jeton d'un QR (/s/...) ne part pas vers un autre site
+    headers["X-Frame-Options"] = "SAMEORIGIN";                        // l'admin affiche le PDF d'une carte grise dans une iframe
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+    // Seulement les CDN du projet. 'unsafe-inline' reste nécessaire : scripts en ligne dans les vues et Tailwind CDN.
+    headers["Content-Security-Policy"] =
+        "default-src 'self'; " +
+        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+        "font-src 'self' https://fonts.gstatic.com data:; " +
+        "img-src 'self' data: blob:; " +
+        "media-src 'self' blob:; " +
+        "connect-src 'self' https://unpkg.com https://cdn.jsdelivr.net; " +
+        "frame-src 'self' blob:; " +
+        "frame-ancestors 'self'; " +
+        "object-src 'none'; " +
+        "base-uri 'self'";
+    return next();
+});
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

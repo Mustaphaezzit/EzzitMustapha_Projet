@@ -1,0 +1,18 @@
+@{
+    // Page 403 (AuthController.AccessDenied et /erreur/403) : même présentation que 404 et 500
+    ViewData["Title"] = "Accès refusé";
+
+    var model = new ErrorViewModel();
+    model.StatusCode = 403;
+    model.Title = "Accès refusé";
+    if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        model.Message = "Votre compte n'a pas les droits nécessaires pour ouvrir cette page.";
+    }
+    else
+    {
+        model.Message = "Connectez-vous avec un compte qui a les droits d'accès à cette page.";
+    }
+}
+
+<partial name="_ErrorContent" model="model" />
