@@ -19,34 +19,42 @@ namespace EzzitMustapha_MVC.Controllers
         private const int MaxNewContactsPerHour = 10;
 
         private readonly ConversationService _conversations;
-        private readonly ILogger<MarketplaceController> _logger;
         private readonly StaffNotificationService _staff;
 
-        public MarketplaceController(MyDbContext myDb, ConversationService conversations, StaffNotificationService staff, ILogger<MarketplaceController> logger) : base(myDb)
+        public MarketplaceController(MyDbContext myDb, ConversationService conversations, StaffNotificationService staff) : base(myDb)
         {
             _conversations = conversations;
             _staff = staff;
-            _logger = logger;
         }
 
-        // Annonces visibles de tous : non supprimées, non masquées, en vente, non expirées, vendeur non bloqué (étape 12a)
-        private IQueryable<Listing> PublicListings()
+        // Annonce visible de tous, sinon null : non supprimée, non masquée, en vente, non expirée, vendeur non bloqué (étape 12a)
+        // (la même condition est écrite dans les requêtes de liste de ce contrôleur)
+        private Listing? FindPublic(int id)
         {
             var now = DateTime.UtcNow;
-            return _myDb.Listings.Where(l => !l.IsDeleted
-                                             && l.ModerationStatus != ModerationStatus.Hidden
-                                             && l.ModerationStatus != ModerationStatus.Removed
-                                             && l.Status == ListingStatus.Active
-                                             && l.ExpiresAt > now
-                                             && !l.Seller.IsBlocked);
+            return _myDb.Listings.FirstOrDefault(l => l.Id == id
+                                                      && !l.IsDeleted
+                                                      && l.ModerationStatus != ModerationStatus.Hidden && l.ModerationStatus != ModerationStatus.Removed
+                                                      && l.Status == ListingStatus.Active && l.ExpiresAt > now
+                                                      && !l.Seller.IsBlocked && !l.Seller.IsDeleted);
         }
 
         // Annonces qui comptent dans la limite de 10 : en vente, non expirées, non masquées
-        private int ActiveCount(int userId) => PublicListings().Count(l => l.SellerId == userId);
+        private int ActiveCount(int userId)
+        {
+            var now = DateTime.UtcNow;
+            return _myDb.Listings.Count(l => l.SellerId == userId
+                                             && !l.IsDeleted
+                                             && l.ModerationStatus != ModerationStatus.Hidden && l.ModerationStatus != ModerationStatus.Removed
+                                             && l.Status == ListingStatus.Active && l.ExpiresAt > now
+                                             && !l.Seller.IsBlocked && !l.Seller.IsDeleted);
+        }
 
         // Annonce du vendeur connecté, sinon null (le contrôleur répond alors 404, jamais 403)
-        private Listing? FindMine(int id, int userId) =>
-            _myDb.Listings.FirstOrDefault(l => l.Id == id && l.SellerId == userId && !l.IsDeleted);
+        private Listing? FindMine(int id, int userId)
+        {
+            return _myDb.Listings.FirstOrDefault(l => l.Id == id && l.SellerId == userId && !l.IsDeleted);
+        }
 
         // ==================== LISTE ====================
 
@@ -60,19 +68,51 @@ namespace EzzitMustapha_MVC.Controllers
             q = string.IsNullOrWhiteSpace(q) ? null : q.Trim();
             if (q != null && q.Length > MaxSearchLength) q = q.Substring(0, MaxSearchLength);
 
-            // « Mes annonces » : toutes les miennes (vendues, expirées, masquées comprises) ; sinon les annonces publiques
-            var query = mine
-                ? _myDb.Listings.Where(l => l.SellerId == user.Id && !l.IsDeleted)
-                : PublicListings();
-            if (category != null) query = query.Where(l => l.Category == category);
-            if (city != null) query = query.Where(l => l.City == city);
-            if (q != null) query = query.Where(l => l.Title.Contains(q));
+            // « Mes annonces » (mine) : toutes les miennes (vendues, expirées, masquées comprises) ; sinon les annonces publiques.
+            // Filtres catégorie, ville et recherche : null = pas de filtre.
+            var now = DateTime.UtcNow;
+            int totalCount = _myDb.Listings.Count(l => ((mine && l.SellerId == user.Id && !l.IsDeleted)
+                             || (!mine && !l.IsDeleted
+                                 && l.ModerationStatus != ModerationStatus.Hidden && l.ModerationStatus != ModerationStatus.Removed
+                                 && l.Status == ListingStatus.Active && l.ExpiresAt > now
+                                 && !l.Seller.IsBlocked && !l.Seller.IsDeleted))
+                            && (category == null || l.Category == category)
+                            && (city == null || l.City == city)
+                            && (q == null || l.Title.Contains(q)));
 
-            int totalCount = query.Count();
-            int totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
-            page = Math.Clamp(page, 1, totalPages);
+            int totalPages = (int)Math.Ceiling(totalCount / (double)PageSize);
+            if (totalPages < 1) totalPages = 1;
+            if (page < 1) page = 1;
+            if (page > totalPages) page = totalPages;
 
-            var items = ToItems(query.OrderByDescending(l => l.CreatedAt).Skip((page - 1) * PageSize).Take(PageSize), user.Id);
+            var items = _myDb.Listings
+                .Where(l => ((mine && l.SellerId == user.Id && !l.IsDeleted)
+                             || (!mine && !l.IsDeleted
+                                 && l.ModerationStatus != ModerationStatus.Hidden && l.ModerationStatus != ModerationStatus.Removed
+                                 && l.Status == ListingStatus.Active && l.ExpiresAt > now
+                                 && !l.Seller.IsBlocked && !l.Seller.IsDeleted))
+                            && (category == null || l.Category == category)
+                            && (city == null || l.City == city)
+                            && (q == null || l.Title.Contains(q)))
+                .OrderByDescending(l => l.CreatedAt)
+                .Skip((page - 1) * PageSize)
+                .Take(PageSize)
+                .Select(l => new ListingListItem
+                {
+                    Id = l.Id,
+                    Category = l.Category,
+                    Condition = l.Condition,
+                    Title = l.Title,
+                    Price = l.Price,
+                    City = l.City,
+                    SellerPseudo = l.Seller.Pseudo ?? "Membre",
+                    IsMine = l.SellerId == user.Id,
+                    CreatedAt = l.CreatedAt,
+                    ExpiresAt = l.ExpiresAt,
+                    IsSold = l.Status == ListingStatus.Sold,
+                    IsHidden = l.ModerationStatus == ModerationStatus.Hidden || l.ModerationStatus == ModerationStatus.Removed
+                })
+                .ToList();
 
             return View(new ListingListViewModel
             {
@@ -87,27 +127,6 @@ namespace EzzitMustapha_MVC.Controllers
                 HasPseudo = user.Pseudo != null,
                 Items = items
             });
-        }
-
-        private static List<ListingListItem> ToItems(IQueryable<Listing> query, int userId)
-        {
-            return query
-                .Select(l => new ListingListItem
-                {
-                    Id = l.Id,
-                    Category = l.Category,
-                    Condition = l.Condition,
-                    Title = l.Title,
-                    Price = l.Price,
-                    City = l.City,
-                    SellerPseudo = l.Seller.Pseudo ?? "Membre",
-                    IsMine = l.SellerId == userId,
-                    CreatedAt = l.CreatedAt,
-                    ExpiresAt = l.ExpiresAt,
-                    IsSold = l.Status == ListingStatus.Sold,
-                    IsHidden = l.ModerationStatus == ModerationStatus.Hidden || l.ModerationStatus == ModerationStatus.Removed
-                })
-                .ToList();
         }
 
         // ==================== DÉTAIL ====================
@@ -127,7 +146,7 @@ namespace EzzitMustapha_MVC.Controllers
                                     && l.ModerationStatus != ModerationStatus.Removed
                                     && l.Status == ListingStatus.Active
                                     && l.ExpiresAt > now
-                                    && !l.Seller.IsBlocked)))
+                                    && !l.Seller.IsBlocked && !l.Seller.IsDeleted)))
                 .Select(l => new ListingDetailsViewModel
                 {
                     Id = l.Id,
@@ -164,10 +183,30 @@ namespace EzzitMustapha_MVC.Controllers
                 vm.MyConversationId = _conversations.FindListingConversation(id, user.Id)?.Id;
             }
 
-            vm.Related = ToItems(PublicListings()
-                .Where(l => l.Category == vm.Category && l.Id != id)
+            vm.Related = _myDb.Listings
+                .Where(l => l.Category == vm.Category && l.Id != id
+                            && !l.IsDeleted
+                            && l.ModerationStatus != ModerationStatus.Hidden && l.ModerationStatus != ModerationStatus.Removed
+                            && l.Status == ListingStatus.Active && l.ExpiresAt > now
+                            && !l.Seller.IsBlocked && !l.Seller.IsDeleted)
                 .OrderByDescending(l => l.CreatedAt)
-                .Take(4), user.Id);
+                .Take(4)
+                .Select(l => new ListingListItem
+                {
+                    Id = l.Id,
+                    Category = l.Category,
+                    Condition = l.Condition,
+                    Title = l.Title,
+                    Price = l.Price,
+                    City = l.City,
+                    SellerPseudo = l.Seller.Pseudo ?? "Membre",
+                    IsMine = l.SellerId == user.Id,
+                    CreatedAt = l.CreatedAt,
+                    ExpiresAt = l.ExpiresAt,
+                    IsSold = l.Status == ListingStatus.Sold,
+                    IsHidden = l.ModerationStatus == ModerationStatus.Hidden || l.ModerationStatus == ModerationStatus.Removed
+                })
+                .ToList();
 
             return View(vm);
         }
@@ -200,15 +239,19 @@ namespace EzzitMustapha_MVC.Controllers
 
             vm.Id = null;
             var clean = Validate(vm);
-
-            if (ModelState.IsValid && ActiveCount(user.Id) >= MarketplaceDisplay.MaxActiveListings)
-                ModelState.AddModelError("", $"Vous avez déjà {MarketplaceDisplay.MaxActiveListings} annonces en ligne. Marquez-en une comme vendue ou supprimez-la.");
-
             var since = DateTime.UtcNow.AddHours(-1);
-            if (ModelState.IsValid && _myDb.Listings.Count(l => l.SellerId == user.Id && l.CreatedAt > since) >= MaxListingsPerHour)
-                ModelState.AddModelError("", "Vous avez publié beaucoup d'annonces en peu de temps. Réessayez dans une heure.");
 
-            if (!ModelState.IsValid) return View("Form", vm);
+            string? error = clean.Error;
+            if (error == null && ModelState.IsValid && ActiveCount(user.Id) >= MarketplaceDisplay.MaxActiveListings)
+                error = "Vous avez déjà " + MarketplaceDisplay.MaxActiveListings + " annonces en ligne. Marquez-en une comme vendue ou supprimez-la.";
+            else if (error == null && ModelState.IsValid && _myDb.Listings.Count(l => l.SellerId == user.Id && l.CreatedAt > since) >= MaxListingsPerHour)
+                error = "Vous avez publié beaucoup d'annonces en peu de temps. Réessayez dans une heure.";
+
+            if (error != null || !ModelState.IsValid)
+            {
+                ViewBag.Error = error;
+                return View("Form", vm);
+            }
 
             var now = DateTime.UtcNow;
             var listing = new Listing
@@ -228,7 +271,6 @@ namespace EzzitMustapha_MVC.Controllers
             _myDb.Listings.Add(listing);
             _myDb.SaveChanges();
 
-            _logger.LogInformation("Annonce {ListingId} créée par l'utilisateur {UserId}", listing.Id, user.Id);
             TempData["Success"] = clean.Masked
                 ? $"Annonce en ligne pour {MarketplaceDisplay.ValidityDays} jours. Les coordonnées et les liens ont été masqués : on vous contactera par la messagerie Nbehni."
                 : $"Annonce en ligne pour {MarketplaceDisplay.ValidityDays} jours.";
@@ -272,7 +314,11 @@ namespace EzzitMustapha_MVC.Controllers
 
             vm.Id = id;
             var clean = Validate(vm);
-            if (!ModelState.IsValid) return View("Form", vm);
+            if (clean.Error != null || !ModelState.IsValid)
+            {
+                ViewBag.Error = clean.Error;
+                return View("Form", vm);
+            }
 
             listing.Category = vm.Category!.Value;
             listing.Condition = clean.Condition;
@@ -389,7 +435,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var listing = PublicListings().FirstOrDefault(l => l.Id == id);
+            var listing = FindPublic(id);
             if (listing is null) return NotFound();
             if (listing.SellerId == user.Id) return RedirectToAction(nameof(Details), new { id });
             if (user.Pseudo == null) return AskPseudo(Url.Action(nameof(Details), new { id }));
@@ -448,7 +494,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var listing = PublicListings().FirstOrDefault(l => l.Id == id);
+            var listing = FindPublic(id);
             if (listing is null) return NotFound();
             if (listing.SellerId == user.Id)
             {
@@ -488,7 +534,6 @@ namespace EzzitMustapha_MVC.Controllers
             _myDb.SaveChanges();
             _staff.NewReport("annonce");
 
-            _logger.LogInformation("Annonce {ListingId} signalée par l'utilisateur {UserId}", id, user.Id);
             TempData["Success"] = "Merci. Notre équipe de modération va examiner cette annonce.";
             return RedirectToAction(nameof(Details), new { id });
         }
@@ -501,40 +546,45 @@ namespace EzzitMustapha_MVC.Controllers
             public string Description { get; set; } = "";
             public ListingCondition? Condition { get; set; }
             public bool Masked { get; set; }
+            public string? Error { get; set; }   // première erreur trouvée, sinon null
         }
 
         // Contrôles communs création / modification. Textes nettoyés : HTML retiré, téléphones / e-mails / liens masqués
         // (le contact passe par la messagerie Nbehni, jamais par des coordonnées dans l'annonce).
         private CleanListing Validate(ListingFormViewModel vm)
         {
-            if (vm.Category != null && !MarketplaceDisplay.Categories.Contains(vm.Category.Value))
-                ModelState.AddModelError(nameof(vm.Category), "Choisissez une catégorie.");
-
-            if (!string.IsNullOrEmpty(vm.City) && !MarketplaceDisplay.Cities.Contains(vm.City))
-                ModelState.AddModelError(nameof(vm.City), "Choisissez une ville de la liste.");
-
             // État : obligatoire pour un objet, sans objet pour un service
             ListingCondition? condition = vm.Category == ListingCategory.Services ? null : vm.Condition;
-            if (vm.Category != null && vm.Category != ListingCategory.Services && condition == null)
-                ModelState.AddModelError(nameof(vm.Condition), "Indiquez si c'est neuf ou d'occasion.");
-            if (condition != null && !Enum.IsDefined(condition.Value))
-                ModelState.AddModelError(nameof(vm.Condition), "Indiquez si c'est neuf ou d'occasion.");
 
-            if (vm.Price != null)
-            {
-                vm.Price = decimal.Round(vm.Price.Value, 0);   // prix en dirhams entiers
-                if (vm.Price < 1 || vm.Price > MarketplaceDisplay.MaxPrice)
-                    ModelState.AddModelError(nameof(vm.Price), "Le prix doit être compris entre 1 et 10 000 000 MAD.");
-            }
+            if (vm.Price != null) vm.Price = decimal.Round(vm.Price.Value, 0);   // prix en dirhams entiers
 
             var title = AlertMessageSanitizer.Clean(vm.Title, MarketplaceDisplay.TitleMaxLength, out var titleMasked);
             var description = AlertMessageSanitizer.Clean(vm.Description, MarketplaceDisplay.DescriptionMaxLength, out var descMasked, keepLineBreaks: true);
-            if (ModelState.IsValid && title.Length < 5)
-                ModelState.AddModelError(nameof(vm.Title), "Le titre doit faire entre 5 et 120 caractères.");
-            if (ModelState.IsValid && description.Length < 20)
-                ModelState.AddModelError(nameof(vm.Description), "La description doit faire entre 20 et 3000 caractères.");
 
-            return new CleanListing { Title = title, Description = description, Condition = condition, Masked = titleMasked || descMasked };
+            // Première erreur trouvée (les règles [Required]… du ViewModel sont dans ModelState)
+            string? error = null;
+            if (vm.Category != null && !MarketplaceDisplay.Categories.Contains(vm.Category.Value))
+                error = "Choisissez une catégorie.";
+            else if (!string.IsNullOrEmpty(vm.City) && !MarketplaceDisplay.Cities.Contains(vm.City))
+                error = "Choisissez une ville de la liste.";
+            else if (vm.Category != null && vm.Category != ListingCategory.Services && condition == null)
+                error = "Indiquez si c'est neuf ou d'occasion.";
+            else if (condition != null && !Enum.IsDefined(condition.Value))
+                error = "Indiquez si c'est neuf ou d'occasion.";
+            else if (vm.Price != null && (vm.Price < 1 || vm.Price > MarketplaceDisplay.MaxPrice))
+                error = "Le prix doit être compris entre 1 et 10 000 000 MAD.";
+            else if (ModelState.IsValid && title.Length < 5)
+                error = "Le titre doit faire entre 5 et 120 caractères.";
+            else if (ModelState.IsValid && description.Length < 20)
+                error = "La description doit faire entre 20 et 3000 caractères.";
+
+            var clean = new CleanListing();
+            clean.Title = title;
+            clean.Description = description;
+            clean.Condition = condition;
+            clean.Masked = titleMasked || descMasked;
+            clean.Error = error;
+            return clean;
         }
 
         private IActionResult AskPseudo(string? returnUrl)

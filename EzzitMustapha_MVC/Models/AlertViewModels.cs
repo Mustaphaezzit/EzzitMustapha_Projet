@@ -17,8 +17,15 @@ namespace EzzitMustapha_MVC.Models
 
         // Nombre d'alertes par statut, selon les filtres véhicule / urgence
         public Dictionary<AlertStatus, int> StatusCounts { get; set; } = new();
-        public int CountFor(AlertStatus s) => StatusCounts.TryGetValue(s, out var c) ? c : 0;
-        public int CountAll => StatusCounts.Where(kv => kv.Key != AlertStatus.Spam && kv.Key != AlertStatus.Blocked).Sum(kv => kv.Value);
+        public int CountFor(AlertStatus s)
+        {
+            if (StatusCounts.ContainsKey(s)) return StatusCounts[s];
+            return 0;
+        }
+        public int CountAll
+        {
+            get { return StatusCounts.Where(kv => kv.Key != AlertStatus.Spam && kv.Key != AlertStatus.Blocked).Sum(kv => kv.Value); }
+        }
 
         public List<AlertVehicleOption> Vehicles { get; set; } = new();
         public List<AlertListItem> Items { get; set; } = new();
@@ -55,9 +62,18 @@ namespace EzzitMustapha_MVC.Models
         public DateTime? SeenAt { get; set; }
         public DateTime? ResolvedAt { get; set; }
 
-        public bool CanAcknowledge => Status == AlertStatus.Seen;
-        public bool CanResolve => Status == AlertStatus.Seen || Status == AlertStatus.Acknowledged;
-        public bool CanReport => Status == AlertStatus.Seen || Status == AlertStatus.Acknowledged;
+        public bool CanAcknowledge
+        {
+            get { return Status == AlertStatus.Seen; }
+        }
+        public bool CanResolve
+        {
+            get { return Status == AlertStatus.Seen || Status == AlertStatus.Acknowledged; }
+        }
+        public bool CanReport
+        {
+            get { return Status == AlertStatus.Seen || Status == AlertStatus.Acknowledged; }
+        }
 
         // Conversation anonyme (étape 09). Mine = message du propriétaire.
         public bool HasConversation { get; set; }

@@ -1,0 +1,8 @@
+@* Message d'erreur d'un formulaire : le contrôleur le met dans ViewBag.Error puis renvoie la vue *@
+@if (ViewBag.Error != null)
+{
+    <div role="alert" class="bg-[#fef3f2] border border-[#fecdca] text-[#d92d20] px-4 py-3 rounded-xl text-sm flex items-start gap-2">
+        <i data-lucide="alert-circle" class="w-4 h-4 mt-0.5 shrink-0"></i>
+        <span>@ViewBag.Error</span>
+    </div>
+}

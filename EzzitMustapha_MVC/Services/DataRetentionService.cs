@@ -43,13 +43,11 @@ namespace EzzitMustapha_MVC.Services
 
         private readonly MyDbContext _myDb;
         private readonly DocumentStorage _documents;
-        private readonly ILogger<DataRetentionService> _logger;
 
-        public DataRetentionService(MyDbContext myDb, DocumentStorage documents, ILogger<DataRetentionService> logger)
+        public DataRetentionService(MyDbContext myDb, DocumentStorage documents)
         {
             _myDb = myDb;
             _documents = documents;
-            _logger = logger;
         }
 
         public PurgeResult Purge(int adminId)
@@ -136,13 +134,12 @@ namespace EzzitMustapha_MVC.Services
                 {
                     _documents.Delete(file);
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    _logger.LogWarning("Document non effacé pendant la purge ({Error})", ex.GetType().Name);
+                    // Fichier déjà absent : rien à faire
                 }
             }
 
-            _logger.LogInformation("Purge des données anciennes : {Result}", result.Describe());
             return result;
         }
     }

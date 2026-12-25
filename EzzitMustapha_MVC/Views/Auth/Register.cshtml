@@ -307,7 +307,7 @@
                     { ok: validateConsent(),         el: consent }
                 ];
 
-                const firstInvalid = checks.find(c => !c.ok);
+                const firstInvalid = checks.find(function (c) { return !c.ok; });
                 if (firstInvalid) {
                     e.preventDefault();
                     firstInvalid.el.focus();

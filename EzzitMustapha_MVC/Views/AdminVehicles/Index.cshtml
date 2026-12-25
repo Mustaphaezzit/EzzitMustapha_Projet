@@ -11,13 +11,13 @@
         (Status: VerificationStatus.Rejected, Label: "Refusés",    Icon: "x-circle",     Count: Model.RejectedCount)
     };
 
-    string emptyText = Model.Status switch
+    string emptyText = "Aucun véhicule.";
+    switch (Model.Status)
     {
-        VerificationStatus.Pending => "Aucune carte grise en attente. Tout est à jour.",
-        VerificationStatus.Verified => "Aucun véhicule validé pour le moment.",
-        VerificationStatus.Rejected => "Aucun véhicule refusé.",
-        _ => "Aucun véhicule."
-    };
+        case VerificationStatus.Pending: emptyText = "Aucune carte grise en attente. Tout est à jour."; break;
+        case VerificationStatus.Verified: emptyText = "Aucun véhicule validé pour le moment."; break;
+        case VerificationStatus.Rejected: emptyText = "Aucun véhicule refusé."; break;
+    }
 }
 
 <div class="w-full space-y-6">

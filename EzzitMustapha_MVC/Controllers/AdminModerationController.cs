@@ -20,13 +20,11 @@ namespace EzzitMustapha_MVC.Controllers
         private static readonly TimeSpan BanDuration = TimeSpan.FromDays(30);
 
         private readonly NotificationPushService _push;
-        private readonly ILogger<AdminModerationController> _logger;
 
-        public AdminModerationController(MyDbContext myDb, NotificationPushService push, ILogger<AdminModerationController> logger)
+        public AdminModerationController(MyDbContext myDb, NotificationPushService push)
             : base(myDb)
         {
             _push = push;
-            _logger = logger;
         }
 
         // ==================== LISTE ====================
@@ -37,25 +35,56 @@ namespace EzzitMustapha_MVC.Controllers
             var staff = GetCurrentStaff();
             if (staff is null) return RedirectToAction("Index", "Auth");
 
-            var query = ModeratedReports();
-            int openCount = query.Count(r => r.Status == ReportStatus.Open);
-            int closedCount = query.Count(r => r.Status != ReportStatus.Open);
-
-            // À examiner : les plus anciens d'abord (file d'attente). Traités : les plus récents d'abord.
-            if (closed)
-                query = query.Where(r => r.Status != ReportStatus.Open).OrderByDescending(r => r.ReviewedAt);
-            else
-                query = query.Where(r => r.Status == ReportStatus.Open).OrderBy(r => r.CreatedAt);
+            // Signalements traités par cette page : alertes, messages, forum et annonces (non supprimés)
+            int openCount = _myDb.Reports.Count(r => r.Status == ReportStatus.Open
+                            && !r.IsDeleted
+                            && (r.TargetType == ReportTargetType.Alert || r.TargetType == ReportTargetType.Message
+                                || r.TargetType == ReportTargetType.Post || r.TargetType == ReportTargetType.Comment
+                                || r.TargetType == ReportTargetType.Listing));
+            int closedCount = _myDb.Reports.Count(r => r.Status != ReportStatus.Open
+                            && !r.IsDeleted
+                            && (r.TargetType == ReportTargetType.Alert || r.TargetType == ReportTargetType.Message
+                                || r.TargetType == ReportTargetType.Post || r.TargetType == ReportTargetType.Comment
+                                || r.TargetType == ReportTargetType.Listing));
 
             int totalCount = closed ? closedCount : openCount;
-            int totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
-            page = Math.Clamp(page, 1, totalPages);
+            int totalPages = (int)Math.Ceiling(totalCount / (double)PageSize);
+            if (totalPages < 1) totalPages = 1;
+            if (page < 1) page = 1;
+            if (page > totalPages) page = totalPages;
 
-            var reports = query
-                .Skip((page - 1) * PageSize)
-                .Take(PageSize)
-                .Select(r => new { r.Id, r.TargetType, r.Reason, r.Status, r.CreatedAt, r.ReviewedAt, r.TargetId })
-                .ToList();
+            // À examiner : les plus anciens d'abord (file d'attente). Traités : les plus récents d'abord.
+            List<ReportRow> reports;
+            if (closed)
+            {
+                reports = _myDb.Reports
+                    .Where(r => r.Status != ReportStatus.Open
+                            && !r.IsDeleted
+                            && (r.TargetType == ReportTargetType.Alert || r.TargetType == ReportTargetType.Message
+                                || r.TargetType == ReportTargetType.Post || r.TargetType == ReportTargetType.Comment
+                                || r.TargetType == ReportTargetType.Listing))
+                    .OrderByDescending(r => r.ReviewedAt)
+                    .Skip((page - 1) * PageSize)
+                    .Take(PageSize)
+                    .Select(r => new ReportRow { Id = r.Id, TargetType = r.TargetType, Reason = r.Reason, Status = r.Status,
+                                                 CreatedAt = r.CreatedAt, ReviewedAt = r.ReviewedAt, TargetId = r.TargetId })
+                    .ToList();
+            }
+            else
+            {
+                reports = _myDb.Reports
+                    .Where(r => r.Status == ReportStatus.Open
+                            && !r.IsDeleted
+                            && (r.TargetType == ReportTargetType.Alert || r.TargetType == ReportTargetType.Message
+                                || r.TargetType == ReportTargetType.Post || r.TargetType == ReportTargetType.Comment
+                                || r.TargetType == ReportTargetType.Listing))
+                    .OrderBy(r => r.CreatedAt)
+                    .Skip((page - 1) * PageSize)
+                    .Take(PageSize)
+                    .Select(r => new ReportRow { Id = r.Id, TargetType = r.TargetType, Reason = r.Reason, Status = r.Status,
+                                                 CreatedAt = r.CreatedAt, ReviewedAt = r.ReviewedAt, TargetId = r.TargetId })
+                    .ToList();
+            }
 
             // Messages signalés de cette page (une requête) : leur texte et leur alerte
             var messageIds = reports.Where(r => r.TargetType == ReportTargetType.Message).Select(r => r.TargetId).ToList();
@@ -391,7 +420,6 @@ namespace EzzitMustapha_MVC.Controllers
             _myDb.SaveChanges();
             PushToReporters(duplicates);
 
-            _logger.LogInformation("Signalement {ReportId} classé sans suite par l'utilisateur {StaffId}", report.Id, staff.Id);
             if (report.ReporterUserId != null) _push.PushNew(report.ReporterUserId.Value, "Signalement examiné");
 
             TempData["Success"] = "Signalement classé sans suite.";
@@ -438,7 +466,6 @@ namespace EzzitMustapha_MVC.Controllers
             if (forumAuthorId != null) duplicates.Add(forumAuthorId.Value);
             PushToReporters(duplicates);
 
-            _logger.LogInformation("Signalement {ReportId} confirmé par l'utilisateur {StaffId}", report.Id, staff.Id);
             if (report.ReporterUserId != null) _push.PushNew(report.ReporterUserId.Value, "Signalement examiné");
 
             if (report.TargetType == ReportTargetType.Listing)
@@ -464,17 +491,26 @@ namespace EzzitMustapha_MVC.Controllers
 
         // ==================== OUTILS ====================
 
-        private IQueryable<Report> ModeratedReports()
+        // Ligne de la liste des signalements (lue en base, avant mise en forme pour la vue)
+        private class ReportRow
         {
-            return _myDb.Reports.Where(r => !r.IsDeleted
-                                            && (r.TargetType == ReportTargetType.Alert || r.TargetType == ReportTargetType.Message
-                                                || r.TargetType == ReportTargetType.Post || r.TargetType == ReportTargetType.Comment
-                                                || r.TargetType == ReportTargetType.Listing));
+            public int Id { get; set; }
+            public ReportTargetType TargetType { get; set; }
+            public ReportReason Reason { get; set; }
+            public ReportStatus Status { get; set; }
+            public DateTime CreatedAt { get; set; }
+            public DateTime? ReviewedAt { get; set; }
+            public int TargetId { get; set; }
         }
 
+        // Signalement traité par cette page (alerte, message, forum, annonce), sinon null
         private Report? FindReport(int id)
         {
-            return ModeratedReports().FirstOrDefault(r => r.Id == id);
+            return _myDb.Reports.FirstOrDefault(r => r.Id == id
+                                                     && !r.IsDeleted
+                                                     && (r.TargetType == ReportTargetType.Alert || r.TargetType == ReportTargetType.Message
+                                                         || r.TargetType == ReportTargetType.Post || r.TargetType == ReportTargetType.Comment
+                                                         || r.TargetType == ReportTargetType.Listing));
         }
 
         // Renvoie un message d'erreur, ou null si la décision peut être prise

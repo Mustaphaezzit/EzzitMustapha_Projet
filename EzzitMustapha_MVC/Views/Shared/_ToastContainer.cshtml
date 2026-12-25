@@ -88,7 +88,7 @@
             toastEl.dataset.closing = '1';
             toastEl.classList.remove('nbehni-toast-enter');
             toastEl.classList.add('nbehni-toast-exit');
-            setTimeout(() => {
+            setTimeout(function () {
                 if (toastEl.parentNode) toastEl.parentNode.removeChild(toastEl);
             }, 200);
         }
@@ -137,19 +137,19 @@
                 window.lucide.createIcons({ nodes: [toast] });
             }
 
-            let timer = setTimeout(() => dismissToast(toast), duration);
+            let timer = setTimeout(function () { dismissToast(toast); }, duration);
 
             const progressEl = toast.querySelector('.toast-progress');
-            toast.addEventListener('mouseenter', () => {
+            toast.addEventListener('mouseenter', function () {
                 clearTimeout(timer);
                 if (progressEl) progressEl.style.animationPlayState = 'paused';
             });
-            toast.addEventListener('mouseleave', () => {
+            toast.addEventListener('mouseleave', function () {
                 if (progressEl) progressEl.style.animationPlayState = 'running';
-                timer = setTimeout(() => dismissToast(toast), 1800);
+                timer = setTimeout(function () { dismissToast(toast); }, 1800);
             });
 
-            toast.querySelector('.toast-close')?.addEventListener('click', () => {
+            toast.querySelector('.toast-close')?.addEventListener('click', function () {
                 clearTimeout(timer);
                 dismissToast(toast);
             });
@@ -157,16 +157,16 @@
 
         window.NbehniToast = {
             show: showToast,
-            success: (message, title) => showToast({ type: 'success', message, title }),
-            error: (message, title) => showToast({ type: 'error', message, title }),
-            warning: (message, title) => showToast({ type: 'warning', message, title }),
-            info: (message, title) => showToast({ type: 'info', message, title })
+            success: function (message, title) { showToast({ type: 'success', message: message, title: title }); },
+            error: function (message, title) { showToast({ type: 'error', message: message, title: title }); },
+            warning: function (message, title) { showToast({ type: 'warning', message: message, title: title }); },
+            info: function (message, title) { showToast({ type: 'info', message: message, title: title }); }
         };
 
         const initialToasts = @Html.Raw(initialToastsJson);
         if (Array.isArray(initialToasts)) {
-            initialToasts.forEach((t, idx) => {
-                setTimeout(() => showToast(t), idx * 150);
+            initialToasts.forEach(function (t, idx) {
+                setTimeout(function () { showToast(t); }, idx * 150);
             });
         }
     })();

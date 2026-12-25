@@ -15,16 +15,14 @@ namespace EzzitMustapha_MVC.Controllers
         private readonly DocumentStorage _documents;
         private readonly EmailService _emailService;
         private readonly NotificationPushService _push;
-        private readonly ILogger<AdminVehiclesController> _logger;
 
         public AdminVehiclesController(MyDbContext myDb, DocumentStorage documents, EmailService emailService,
-                                       NotificationPushService push, ILogger<AdminVehiclesController> logger)
+                                       NotificationPushService push)
             : base(myDb)
         {
             _documents = documents;
             _emailService = emailService;
             _push = push;
-            _logger = logger;
         }
 
         // ==================== LISTE ====================
@@ -179,9 +177,6 @@ namespace EzzitMustapha_MVC.Controllers
             var fullPath = _documents.GetFullPath(document.FilePath);
             if (fullPath is null) return NotFound();
 
-            // Identifiants seulement : aucune donnée personnelle dans les journaux
-            _logger.LogInformation("Document {DocumentId} consulté par l'utilisateur {StaffId}", document.Id, staff.Id);
-
             Response.Headers.CacheControl = "no-store";
             Response.Headers.Pragma = "no-cache";
             Response.Headers.XContentTypeOptions = "nosniff";
@@ -252,7 +247,6 @@ namespace EzzitMustapha_MVC.Controllers
 
             DeleteFiles(filesToDelete);   // après l'enregistrement : si la base échoue, le fichier est conservé
 
-            _logger.LogInformation("Véhicule {VehicleId} validé par l'utilisateur {StaffId}", vehicle.Id, staff.Id);
             _push.PushNew(vehicle.OwnerId, "Véhicule validé");
             SendDecisionEmail(vehicle, approved: true);
 
@@ -298,7 +292,6 @@ namespace EzzitMustapha_MVC.Controllers
             _myDb.SaveChanges();
             DeleteFiles(filesToDelete);
 
-            _logger.LogInformation("Véhicule {VehicleId} refusé par l'utilisateur {StaffId}", vehicle.Id, staff.Id);
             _push.PushNew(vehicle.OwnerId, "Carte grise refusée");
             SendDecisionEmail(vehicle, approved: false);
 
@@ -352,10 +345,9 @@ namespace EzzitMustapha_MVC.Controllers
                 _emailService.EnvoyerDecisionVehicule(owner.Email, owner.FullName, $"{vehicle.Brand} {vehicle.Model}",
                                                       approved, vehicle.VerificationRejectionReason, link);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                // Type d'erreur seulement : le message SMTP peut contenir l'adresse du destinataire
-                _logger.LogWarning("E-mail de décision non envoyé pour le véhicule {VehicleId} ({ErrorType})", vehicle.Id, ex.GetType().Name);
+                // Panne SMTP : la décision reste enregistrée, on prévient seulement l'admin
                 TempData["Warning"] = "Décision enregistrée, mais l'e-mail au propriétaire n'a pas pu être envoyé (il verra la décision dans son espace).";
             }
         }
@@ -384,10 +376,9 @@ namespace EzzitMustapha_MVC.Controllers
                 {
                     _documents.Delete(fileName);
                 }
-                catch (IOException ex)
+                catch (IOException)
                 {
-                    // La décision est enregistrée ; le fichier restant sera visible dans les journaux
-                    _logger.LogWarning(ex, "Suppression impossible d'un document archivé");
+                    // Fichier déjà ouvert ou absent : la décision reste enregistrée (le fichier sera effacé par la purge)
                 }
             }
         }

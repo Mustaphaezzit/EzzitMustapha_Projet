@@ -27,13 +27,16 @@ namespace EzzitMustapha_MVC.Controllers
             _staff = staff;
         }
 
-        // Alertes visibles du propriétaire (véhicule non supprimé, alerte non masquée par la modération).
+        // Alerte visible du propriétaire connecté (véhicule non supprimé, alerte non masquée par la modération), sinon null.
         // « Flagged » (signalée par l'IA) reste visible : le propriétaire lit la version reformulée.
-        private IQueryable<VehicleAlert> OwnerAlerts(int userId) =>
-            _myDb.VehicleAlerts.Where(a => a.Vehicle.OwnerId == userId
-                                           && !a.Vehicle.IsDeleted
-                                           && !a.IsDeleted
-                                           && (a.ModerationStatus == ModerationStatus.Visible || a.ModerationStatus == ModerationStatus.Flagged));
+        private VehicleAlert? FindMyAlert(int id, int userId)
+        {
+            return _myDb.VehicleAlerts.FirstOrDefault(a => a.Id == id
+                                                           && a.Vehicle.OwnerId == userId
+                                                           && !a.Vehicle.IsDeleted
+                                                           && !a.IsDeleted
+                                                           && (a.ModerationStatus == ModerationStatus.Visible || a.ModerationStatus == ModerationStatus.Flagged));
+        }
 
         // ==================== LISTE ====================
 
@@ -43,28 +46,39 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var query = OwnerAlerts(user.Id);
-
-            if (vehicleId.HasValue) query = query.Where(a => a.VehicleId == vehicleId.Value);
-            if (urgency.HasValue) query = query.Where(a => a.Urgency == urgency.Value);
-
-            // Compteurs des onglets de statut (selon les autres filtres actifs)
-            var statusCounts = query
+            // Filtres véhicule et urgence : null = pas de filtre
+            // Compteurs des onglets de statut (selon les filtres véhicule et urgence)
+            var statusCounts = _myDb.VehicleAlerts
+                .Where(a => a.Vehicle.OwnerId == user.Id && !a.Vehicle.IsDeleted && !a.IsDeleted
+                            && (a.ModerationStatus == ModerationStatus.Visible || a.ModerationStatus == ModerationStatus.Flagged)
+                            && (vehicleId == null || a.VehicleId == vehicleId)
+                            && (urgency == null || a.Urgency == urgency))
                 .GroupBy(a => a.Status)
                 .Select(g => new { Status = g.Key, Count = g.Count() })
                 .ToDictionary(x => x.Status, x => x.Count);
 
             // Sans filtre de statut : tout sauf les abus signalés / bloqués
-            query = status.HasValue
-                ? query.Where(a => a.Status == status.Value)
-                : query.Where(a => a.Status != AlertStatus.Spam && a.Status != AlertStatus.Blocked);
+            int totalCount = _myDb.VehicleAlerts
+                .Count(a => a.Vehicle.OwnerId == user.Id && !a.Vehicle.IsDeleted && !a.IsDeleted
+                            && (a.ModerationStatus == ModerationStatus.Visible || a.ModerationStatus == ModerationStatus.Flagged)
+                            && (vehicleId == null || a.VehicleId == vehicleId)
+                            && (urgency == null || a.Urgency == urgency)
+                            && ((status == null && a.Status != AlertStatus.Spam && a.Status != AlertStatus.Blocked)
+                                || (status != null && a.Status == status)));
 
-            int totalCount = query.Count();
-            int totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
-            page = Math.Clamp(page, 1, totalPages);
+            int totalPages = (int)Math.Ceiling(totalCount / (double)PageSize);
+            if (totalPages < 1) totalPages = 1;
+            if (page < 1) page = 1;
+            if (page > totalPages) page = totalPages;
 
             // À traiter d'abord, puis Critique → Faible, puis les plus récentes
-            var items = query
+            var items = _myDb.VehicleAlerts
+                .Where(a => a.Vehicle.OwnerId == user.Id && !a.Vehicle.IsDeleted && !a.IsDeleted
+                            && (a.ModerationStatus == ModerationStatus.Visible || a.ModerationStatus == ModerationStatus.Flagged)
+                            && (vehicleId == null || a.VehicleId == vehicleId)
+                            && (urgency == null || a.Urgency == urgency)
+                            && ((status == null && a.Status != AlertStatus.Spam && a.Status != AlertStatus.Blocked)
+                                || (status != null && a.Status == status)))
                 .OrderBy(a => Unprocessed.Contains(a.Status) ? 0 : 1)
                 .ThenByDescending(a => a.Urgency)
                 .ThenByDescending(a => a.CreatedAt)
@@ -99,7 +113,9 @@ namespace EzzitMustapha_MVC.Controllers
                 TotalPages = totalPages,
                 TotalCount = totalCount,
                 StatusCounts = statusCounts,
-                UnprocessedCount = OwnerAlerts(user.Id).Count(a => Unprocessed.Contains(a.Status)),
+                UnprocessedCount = _myDb.VehicleAlerts.Count(a => a.Vehicle.OwnerId == user.Id && !a.Vehicle.IsDeleted && !a.IsDeleted
+                                                                  && (a.ModerationStatus == ModerationStatus.Visible || a.ModerationStatus == ModerationStatus.Flagged)
+                                                                  && Unprocessed.Contains(a.Status)),
                 Vehicles = _myDb.Vehicles
                     .Where(v => v.OwnerId == user.Id && !v.IsDeleted)
                     .OrderBy(v => v.Brand).ThenBy(v => v.Model)
@@ -119,7 +135,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var alert = OwnerAlerts(user.Id).FirstOrDefault(a => a.Id == id);
+            var alert = FindMyAlert(id, user.Id);
             if (alert is null) return NotFound();
 
             // Première ouverture : Nouvelle → Vue
@@ -179,7 +195,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var alert = OwnerAlerts(user.Id).FirstOrDefault(a => a.Id == id);
+            var alert = FindMyAlert(id, user.Id);
             if (alert is null) return NotFound();
 
             // Transitions autorisées (vers l'avant seulement) : Vue → Prise en compte → Résolue, ou Vue → Résolue
@@ -213,7 +229,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var alert = OwnerAlerts(user.Id).FirstOrDefault(a => a.Id == id);
+            var alert = FindMyAlert(id, user.Id);
             if (alert is null) return NotFound();
 
             if (alert.Status != AlertStatus.Seen && alert.Status != AlertStatus.Acknowledged)
@@ -294,7 +310,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var alert = OwnerAlerts(user.Id).FirstOrDefault(a => a.Id == id);
+            var alert = FindMyAlert(id, user.Id);
             if (alert is null) return NotFound();
 
             var conversation = FindConversation(alert.Id);
@@ -324,7 +340,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var alert = OwnerAlerts(user.Id).FirstOrDefault(a => a.Id == id);
+            var alert = FindMyAlert(id, user.Id);
             if (alert is null) return NotFound();
 
             var conversation = FindConversation(alert.Id);
@@ -345,7 +361,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var alert = OwnerAlerts(user.Id).FirstOrDefault(a => a.Id == id);
+            var alert = FindMyAlert(id, user.Id);
             if (alert is null) return NotFound();
 
             var conversation = FindConversation(alert.Id);
@@ -371,7 +387,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return Unauthorized();
 
-            var alert = OwnerAlerts(user.Id).FirstOrDefault(a => a.Id == id);
+            var alert = FindMyAlert(id, user.Id);
             if (alert is null) return NotFound();
 
             var conversation = FindConversation(alert.Id);
@@ -384,7 +400,9 @@ namespace EzzitMustapha_MVC.Controllers
         }
 
         // Une alerte a au plus une conversation (anonyme ou avec un scanner inscrit)
-        private Conversation? FindConversation(int alertId) =>
-            _myDb.Conversations.FirstOrDefault(c => c.AlertId == alertId && !c.IsDeleted);
+        private Conversation? FindConversation(int alertId)
+        {
+            return _myDb.Conversations.FirstOrDefault(c => c.AlertId == alertId && !c.IsDeleted);
+        }
     }
 }

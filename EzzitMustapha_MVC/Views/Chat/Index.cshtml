@@ -100,7 +100,7 @@
 
             <form asp-controller="Chat" asp-action="Index" asp-route-token="@Model.Token" method="post" id="chatForm"
                   class="border-t border-neutral-100 p-4 sm:p-5 space-y-2" novalidate>
-                <div asp-validation-summary="ModelOnly" class="text-sm text-[#d92d20]"></div>
+                <partial name="_FormError" />
                 <label for="Message" class="sr-only">Votre message</label>
                 <div class="flex items-end gap-2">
                     <textarea id="Message" name="Message" rows="2" maxlength="300" required aria-describedby="chatHelp"
@@ -111,7 +111,6 @@
                         <i data-lucide="send" class="w-4 h-4"></i>
                     </button>
                 </div>
-                <span asp-validation-for="Message" class="block text-xs text-[#d92d20]"></span>
                 <p id="chatHelp" class="text-xs text-neutral-400">300 caractères maximum. Numéros, e-mails et liens sont masqués.</p>
             </form>
         </div>

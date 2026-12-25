@@ -34,9 +34,11 @@
         (Key: "profile",   Controller: "",          Action: "",      Icon: "user",             Label: "Profil",          Soon: true)
     };
 
-    string NavClass(string key) => key == activeNav
-        ? "bg-[#0a0a0a] text-white shadow-sm"
-        : "text-neutral-600 hover:text-[#0a0a0a] hover:bg-neutral-100";
+    string NavClass(string key)
+    {
+        if (key == activeNav) return "bg-[#0a0a0a] text-white shadow-sm";
+        return "text-neutral-600 hover:text-[#0a0a0a] hover:bg-neutral-100";
+    }
 }
 <!DOCTYPE html>
 <html lang="fr" style="scrollbar-gutter: stable;">
@@ -282,10 +284,10 @@
                     document.body.classList.toggle('overflow-hidden', open);
                 }
 
-                if (openBtn) openBtn.addEventListener('click', () => toggleSidebar(true));
-                if (closeBtn) closeBtn.addEventListener('click', () => toggleSidebar(false));
-                overlay.addEventListener('click', () => toggleSidebar(false));
-                document.addEventListener('keydown', (e) => {
+                if (openBtn) openBtn.addEventListener('click', function () { toggleSidebar(true); });
+                if (closeBtn) closeBtn.addEventListener('click', function () { toggleSidebar(false); });
+                overlay.addEventListener('click', function () { toggleSidebar(false); });
+                document.addEventListener('keydown', function (e) {
                     if (e.key === 'Escape') toggleSidebar(false);
                 });
             })();

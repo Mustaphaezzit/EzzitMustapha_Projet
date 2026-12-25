@@ -164,7 +164,7 @@
         (function () {
             const tocLinks = document.querySelectorAll('aside nav a[href^="#"]');
             const sections = Array.from(tocLinks)
-                .map(link => document.querySelector(link.getAttribute('href')))
+                .map(function (link) { return document.querySelector(link.getAttribute('href')); })
                 .filter(Boolean);
 
             // 1. Défilement fluide au clic sur un lien du sommaire

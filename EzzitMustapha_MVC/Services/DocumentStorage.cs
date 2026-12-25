@@ -59,20 +59,26 @@
                 read = stream.Read(header, 0, header.Length);
             }
 
-            return extension switch
+            switch (extension)
             {
-                // %PDF-
-                ".pdf" => StartsWith(header, read, 0x25, 0x50, 0x44, 0x46, 0x2D),
-                // FF D8 FF
-                ".jpg" or ".jpeg" => StartsWith(header, read, 0xFF, 0xD8, 0xFF),
-                // 89 P N G \r \n 1A \n
-                ".png" => StartsWith(header, read, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A),
-                // "RIFF" + taille sur 4 octets + "WEBP"
-                ".webp" => read >= 12
+                case ".pdf":
+                    // %PDF-
+                    return StartsWith(header, read, 0x25, 0x50, 0x44, 0x46, 0x2D);
+                case ".jpg":
+                case ".jpeg":
+                    // FF D8 FF
+                    return StartsWith(header, read, 0xFF, 0xD8, 0xFF);
+                case ".png":
+                    // 89 P N G \r \n 1A \n
+                    return StartsWith(header, read, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A);
+                case ".webp":
+                    // "RIFF" + taille sur 4 octets + "WEBP"
+                    return read >= 12
                            && StartsWith(header, read, 0x52, 0x49, 0x46, 0x46)
-                           && header[8] == 0x57 && header[9] == 0x45 && header[10] == 0x42 && header[11] == 0x50,
-                _ => false
-            };
+                           && header[8] == 0x57 && header[9] == 0x45 && header[10] == 0x42 && header[11] == 0x50;
+                default:
+                    return false;
+            }
         }
 
         private static bool StartsWith(byte[] header, int read, params byte[] signature)
@@ -117,13 +123,17 @@
             }
         }
 
-        public static string ContentTypeFor(string extension) => extension.ToLowerInvariant() switch
+        public static string ContentTypeFor(string extension)
         {
-            ".pdf" => "application/pdf",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".png" => "image/png",
-            ".webp" => "image/webp",
-            _ => "application/octet-stream"
-        };
+            switch (extension.ToLowerInvariant())
+            {
+                case ".pdf": return "application/pdf";
+                case ".jpg":
+                case ".jpeg": return "image/jpeg";
+                case ".png": return "image/png";
+                case ".webp": return "image/webp";
+                default: return "application/octet-stream";
+            }
+        }
     }
 }

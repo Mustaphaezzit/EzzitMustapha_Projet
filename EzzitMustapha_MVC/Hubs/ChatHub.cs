@@ -18,7 +18,10 @@ namespace EzzitMustapha_MVC.Hubs
             _myDb = myDb;
         }
 
-        public static string GroupName(int conversationId) => "conversation-" + conversationId;
+        public static string GroupName(int conversationId)
+        {
+            return "conversation-" + conversationId;
+        }
 
         // Méthode synchrone ; seul l'ajout au groupe n'existe qu'en async (attente synchrone, comme NotificationPushService)
         public bool Join(string? token)

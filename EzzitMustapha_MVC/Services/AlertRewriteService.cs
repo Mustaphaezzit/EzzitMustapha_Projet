@@ -9,7 +9,7 @@ namespace EzzitMustapha_MVC.Services
     public class AlertRewriteResult
     {
         public string Message { get; set; } = "";     // ce que verra le propriétaire
-        public bool Toxic { get; set; }               // => alerte signalée à la modération
+        public bool Toxic { get; set; }               // → alerte signalée à la modération
         public string? Model { get; set; }            // modèle IA utilisé (null = règles locales)
         public double? Confidence { get; set; }       // 0..1, si l'IA l'a donnée
     }
@@ -44,14 +44,11 @@ namespace EzzitMustapha_MVC.Services
 
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IConfiguration _configuration;
-        private readonly ILogger<AlertRewriteService> _logger;
 
-        public AlertRewriteService(IHttpClientFactory httpClientFactory, IConfiguration configuration,
-                                   ILogger<AlertRewriteService> logger)
+        public AlertRewriteService(IHttpClientFactory httpClientFactory, IConfiguration configuration)
         {
             _httpClientFactory = httpClientFactory;
             _configuration = configuration;
-            _logger = logger;
         }
 
         // "message" doit déjà être passé dans AlertMessageSanitizer.Clean
@@ -66,7 +63,6 @@ namespace EzzitMustapha_MVC.Services
             var model = _configuration["OpenRouter:Model"];
             if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(model))
             {
-                _logger.LogWarning("OpenRouter non configuré : message d'alerte gardé tel quel (règles locales)");
                 return fallback;
             }
 
@@ -78,7 +74,6 @@ namespace EzzitMustapha_MVC.Services
                 var result = Parse(content);
                 if (result == null)
                 {
-                    _logger.LogWarning("Réponse OpenRouter invalide : repli sur le texte nettoyé");
                     return fallback;
                 }
 
@@ -89,16 +84,17 @@ namespace EzzitMustapha_MVC.Services
                 result.Toxic = result.Toxic || fallback.Toxic;
                 return result;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                // Délai dépassé, réseau, JSON... : type d'erreur seulement, jamais le message ni la clé
-                _logger.LogWarning("Échec de l'appel OpenRouter ({ErrorType}) : repli sur le texte nettoyé", ex.GetType().Name);
+                // Délai dépassé, réseau, JSON invalide... : on garde le texte nettoyé
                 return fallback;
             }
         }
 
-        public static bool LooksToxic(string? message) =>
-            !string.IsNullOrWhiteSpace(message) && LocalToxicWords.IsMatch(message);
+        public static bool LooksToxic(string? message)
+        {
+            return !string.IsNullOrWhiteSpace(message) && LocalToxicWords.IsMatch(message);
+        }
 
         // Renvoie le texte produit par le modèle, ou null (réponse HTTP en erreur, ou réponse vide)
         private string? CallOpenRouter(string apiKey, string model, string message, AlertCategory category, out string? usedModel)
@@ -130,7 +126,6 @@ namespace EzzitMustapha_MVC.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogWarning("OpenRouter a répondu {StatusCode} : repli sur le texte nettoyé", (int)response.StatusCode);
                 return null;
             }
 
@@ -147,12 +142,8 @@ namespace EzzitMustapha_MVC.Services
             if (messageElement.TryGetProperty("content", out var contentElement) && contentElement.ValueKind == JsonValueKind.String)
                 content = contentElement.GetString();
 
-            if (string.IsNullOrWhiteSpace(content))
-            {
-                var finish = choice.TryGetProperty("finish_reason", out var f) ? f.ToString() : "?";
-                _logger.LogWarning("Réponse OpenRouter vide (fin : {FinishReason}) : repli sur le texte nettoyé", finish);
-                return null;
-            }
+            // Réponse vide (le modèle a épuisé ses jetons, par exemple) : repli sur le texte nettoyé
+            if (string.IsNullOrWhiteSpace(content)) return null;
             return content;
         }
 

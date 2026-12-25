@@ -11,15 +11,12 @@ namespace EzzitMustapha_MVC.Services
         private readonly MyDbContext _myDb;
         private readonly IHubContext<NotificationHub> _hub;
         private readonly IHubContext<ChatHub> _chatHub;
-        private readonly ILogger<NotificationPushService> _logger;
 
-        public NotificationPushService(MyDbContext myDb, IHubContext<NotificationHub> hub, IHubContext<ChatHub> chatHub,
-                                       ILogger<NotificationPushService> logger)
+        public NotificationPushService(MyDbContext myDb, IHubContext<NotificationHub> hub, IHubContext<ChatHub> chatHub)
         {
             _myDb = myDb;
             _hub = hub;
             _chatHub = chatHub;
-            _logger = logger;
         }
 
         public void PushNew(int userId, string title)
@@ -34,9 +31,9 @@ namespace EzzitMustapha_MVC.Services
                     .SendAsync("notification", new { count = unread, title })
                     .GetAwaiter().GetResult();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                _logger.LogWarning("Envoi temps réel impossible pour l'utilisateur {UserId} ({Error})", userId, ex.GetType().Name);
+                // Temps réel indisponible : la page se mettra à jour au prochain rafraîchissement (secours toutes les 60 s)
             }
         }
 
@@ -50,9 +47,9 @@ namespace EzzitMustapha_MVC.Services
                     .SendAsync("notification", new { count = unread })
                     .GetAwaiter().GetResult();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                _logger.LogWarning("Envoi temps réel (compteur) impossible pour l'utilisateur {UserId} ({Error})", userId, ex.GetType().Name);
+                // Temps réel indisponible : la page se mettra à jour au prochain rafraîchissement (secours toutes les 60 s)
             }
         }
 
@@ -65,9 +62,9 @@ namespace EzzitMustapha_MVC.Services
                     .SendAsync("chat")
                     .GetAwaiter().GetResult();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                _logger.LogWarning("Envoi temps réel (conversation {ConversationId}) impossible ({Error})", conversationId, ex.GetType().Name);
+                // Temps réel indisponible : la page se mettra à jour au prochain rafraîchissement (secours toutes les 60 s)
             }
         }
 
@@ -81,9 +78,9 @@ namespace EzzitMustapha_MVC.Services
                     .SendAsync("messages", new { count = unreadMessages, fresh })
                     .GetAwaiter().GetResult();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                _logger.LogWarning("Envoi temps réel (messages) impossible pour l'utilisateur {UserId} ({Error})", userId, ex.GetType().Name);
+                // Temps réel indisponible : la page se mettra à jour au prochain rafraîchissement (secours toutes les 60 s)
             }
         }
     }

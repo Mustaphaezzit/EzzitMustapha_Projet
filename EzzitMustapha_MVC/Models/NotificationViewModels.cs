@@ -24,16 +24,22 @@ namespace EzzitMustapha_MVC.Models
         public bool HasTarget { get; set; }
         public DateTime CreatedAt { get; set; }
 
-        public string Icon => Type switch
+        public string Icon
         {
-            NotificationType.NewAlert => "bell-ring",
-            NotificationType.NewMessage => "message-circle",
-            NotificationType.VehicleVerification => "badge-check",
-            NotificationType.AlertResolved => "check-circle",
-            NotificationType.PostComment => "message-square",
-            NotificationType.PostLike => "heart",
-            NotificationType.ModerationDecision => "shield-check",
-            _ => "info"
-        };
+            get
+            {
+                switch (Type)
+                {
+                    case NotificationType.NewAlert: return "bell-ring";
+                    case NotificationType.NewMessage: return "message-circle";
+                    case NotificationType.VehicleVerification: return "badge-check";
+                    case NotificationType.AlertResolved: return "check-circle";
+                    case NotificationType.PostComment: return "message-square";
+                    case NotificationType.PostLike: return "heart";
+                    case NotificationType.ModerationDecision: return "shield-check";
+                    default: return "info";
+                }
+            }
+        }
     }
 }

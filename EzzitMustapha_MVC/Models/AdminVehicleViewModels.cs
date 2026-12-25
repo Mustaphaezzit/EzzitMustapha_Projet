@@ -56,10 +56,16 @@ namespace EzzitMustapha_MVC.Models
         public long DocumentSizeBytes { get; set; }
         public bool DocumentFileExists { get; set; }
 
-        public bool IsPdf => DocumentContentType == "application/pdf";
+        public bool IsPdf
+        {
+            get { return DocumentContentType == "application/pdf"; }
+        }
 
         public List<AdminPlateConflictItem> PlateConflicts { get; set; } = new();
-        public bool HasVerifiedConflict => PlateConflicts.Any(c => c.Status == VerificationStatus.Verified);
+        public bool HasVerifiedConflict
+        {
+            get { return PlateConflicts.Any(c => c.Status == VerificationStatus.Verified); }
+        }
     }
 
     public class AdminPlateConflictItem

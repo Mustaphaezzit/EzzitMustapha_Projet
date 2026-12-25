@@ -28,7 +28,10 @@ namespace EzzitMustapha_MVC.Models
         public string MessagePreview { get; set; } = "";
         public string? ForumTitle { get; set; }            // forum : titre de la publication concernée
         public string? ListingTitle { get; set; }          // marketplace : annonce signalée, ou annonce de la conversation signalée
-        public bool IsForum => TargetType == ReportTargetType.Post || TargetType == ReportTargetType.Comment;
+        public bool IsForum
+        {
+            get { return TargetType == ReportTargetType.Post || TargetType == ReportTargetType.Comment; }
+        }
     }
 
     public class ModerationReviewViewModel
@@ -42,14 +45,23 @@ namespace EzzitMustapha_MVC.Models
         public DateTime? ReviewedAt { get; set; }
         public string? ReviewerName { get; set; }      // membre de l'équipe qui a décidé
         public string? DecisionComment { get; set; }
-        public bool IsOpen => Status == ReportStatus.Open;
+        public bool IsOpen
+        {
+            get { return Status == ReportStatus.Open; }
+        }
 
         // Ce qui est signalé : l'alerte elle-même, ou les messages d'une conversation
         public ReportTargetType TargetType { get; set; }
-        public bool IsMessageReport => TargetType == ReportTargetType.Message;
+        public bool IsMessageReport
+        {
+            get { return TargetType == ReportTargetType.Message; }
+        }
         public string ReporterLabel { get; set; } = "";      // rôle de la personne qui signale (jamais son nom)
         public bool ReportedPartyIsScanner { get; set; }     // la personne signalée est l'expéditeur de l'alerte
-        public bool CanBan => ReportedPartyIsScanner && !SessionBanned;
+        public bool CanBan
+        {
+            get { return ReportedPartyIsScanner && !SessionBanned; }
+        }
 
         // L'alerte signalée
         public bool AlertFound { get; set; }
@@ -88,7 +100,10 @@ namespace EzzitMustapha_MVC.Models
         // Le signalement
         public int Id { get; set; }
         public ReportTargetType TargetType { get; set; }   // Post ou Comment
-        public bool IsComment => TargetType == ReportTargetType.Comment;
+        public bool IsComment
+        {
+            get { return TargetType == ReportTargetType.Comment; }
+        }
         public ReportReason Reason { get; set; }
         public string? Details { get; set; }
         public ReportStatus Status { get; set; }
@@ -96,7 +111,10 @@ namespace EzzitMustapha_MVC.Models
         public DateTime? ReviewedAt { get; set; }
         public string? ReviewerName { get; set; }
         public string? DecisionComment { get; set; }
-        public bool IsOpen => Status == ReportStatus.Open;
+        public bool IsOpen
+        {
+            get { return Status == ReportStatus.Open; }
+        }
         public int OtherOpenReports { get; set; }          // autres signalements en attente sur le même contenu
 
         // Le contenu
@@ -134,7 +152,10 @@ namespace EzzitMustapha_MVC.Models
         public DateTime? ReviewedAt { get; set; }
         public string? ReviewerName { get; set; }
         public string? DecisionComment { get; set; }
-        public bool IsOpen => Status == ReportStatus.Open;
+        public bool IsOpen
+        {
+            get { return Status == ReportStatus.Open; }
+        }
         public int OtherOpenReports { get; set; }
         public string ReporterLabel { get; set; } = "";
 

@@ -19,17 +19,15 @@ namespace EzzitMustapha_MVC.Services
         private readonly NotificationPushService _push;
         private readonly IConfiguration _config;
         private readonly IWebHostEnvironment _env;
-        private readonly ILogger<AlertNotificationService> _logger;
 
         public AlertNotificationService(MyDbContext myDb, EmailService emailService, NotificationPushService push, IConfiguration config,
-                                        IWebHostEnvironment env, ILogger<AlertNotificationService> logger)
+                                        IWebHostEnvironment env)
         {
             _myDb = myDb;
             _emailService = emailService;
             _push = push;
             _config = config;
             _env = env;
-            _logger = logger;
         }
 
         // À appeler APRÈS le SaveChanges de l'alerte. requestBaseUrl ne sert qu'en développement (voir BuildAlertLink).
@@ -52,7 +50,7 @@ namespace EzzitMustapha_MVC.Services
                         a.Vehicle.Owner.FullName,
                         a.Vehicle.Owner.Email,
                         a.Vehicle.Owner.EmailConfirmed,
-                        a.Vehicle.Owner.IsBlocked
+                        IsBlocked = a.Vehicle.Owner.IsBlocked || a.Vehicle.Owner.IsDeleted   // pas d'e-mail à un compte désactivé ou supprimé
                     })
                     .FirstOrDefault();
 
@@ -94,14 +92,12 @@ namespace EzzitMustapha_MVC.Services
                                                                   && n.SentAt > since);
                 if (sentLastHour >= MaxEmailsPerHour)
                 {
-                    _logger.LogInformation("E-mail d'alerte non envoyé (limite horaire) pour l'utilisateur {UserId}", data.OwnerId);
                     return;
                 }
 
                 var link = BuildAlertLink(data.Id, requestBaseUrl);
                 if (link is null)
                 {
-                    _logger.LogWarning("E-mail d'alerte non envoyé : App:BaseUrl n'est pas configurée");
                     return;
                 }
 
@@ -112,10 +108,9 @@ namespace EzzitMustapha_MVC.Services
                 notification.SentAt = DateTime.UtcNow;
                 _myDb.SaveChanges();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                // Ni adresse ni contenu dans les logs : type d'erreur et identifiant seulement
-                _logger.LogWarning("Notification de l'alerte {AlertId} incomplète ({Error})", alertId, ex.GetType().Name);
+                // Panne SMTP ou base indisponible : l'alerte est déjà enregistrée, elle n'est jamais annulée
             }
         }
 

@@ -24,22 +24,25 @@ namespace EzzitMustapha_MVC.Controllers
         };
 
         private readonly NotificationPushService _push;
-        private readonly ILogger<CommunityController> _logger;
         private readonly StaffNotificationService _staff;
 
-        public CommunityController(MyDbContext myDb, NotificationPushService push, StaffNotificationService staff, ILogger<CommunityController> logger) : base(myDb)
+        public CommunityController(MyDbContext myDb, NotificationPushService push, StaffNotificationService staff) : base(myDb)
         {
             _push = push;
             _staff = staff;
-            _logger = logger;
         }
 
         // Publications visibles : non supprimées, non masquées par la modération, auteur non bloqué (étape 12a)
-        private IQueryable<Post> VisiblePosts() =>
-            _myDb.Posts.Where(p => !p.IsDeleted
-                                   && p.ModerationStatus != ModerationStatus.Hidden
-                                   && p.ModerationStatus != ModerationStatus.Removed
-                                   && !p.Author.IsBlocked);
+        // auteur désactivé ou dans la corbeille : masqué
+        // (la même condition est écrite dans chaque requête de liste de ce contrôleur)
+        private Post? FindVisiblePost(int id)
+        {
+            return _myDb.Posts.FirstOrDefault(p => p.Id == id
+                                                   && !p.IsDeleted
+                                                   && p.ModerationStatus != ModerationStatus.Hidden
+                                                   && p.ModerationStatus != ModerationStatus.Removed
+                                                   && !p.Author.IsBlocked && !p.Author.IsDeleted);
+        }
 
         // ==================== LISTE ====================
 
@@ -49,14 +52,23 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var query = VisiblePosts();
-            if (category != null) query = query.Where(p => p.Category == category);
+            // category null = toutes les catégories
+            int totalCount = _myDb.Posts
+                .Count(p => !p.IsDeleted
+                            && p.ModerationStatus != ModerationStatus.Hidden && p.ModerationStatus != ModerationStatus.Removed
+                            && !p.Author.IsBlocked && !p.Author.IsDeleted
+                            && (category == null || p.Category == category));
 
-            int totalCount = query.Count();
-            int totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
-            page = Math.Clamp(page, 1, totalPages);
+            int totalPages = (int)Math.Ceiling(totalCount / (double)PageSize);
+            if (totalPages < 1) totalPages = 1;
+            if (page < 1) page = 1;
+            if (page > totalPages) page = totalPages;
 
-            var items = query
+            var items = _myDb.Posts
+                .Where(p => !p.IsDeleted
+                            && p.ModerationStatus != ModerationStatus.Hidden && p.ModerationStatus != ModerationStatus.Removed
+                            && !p.Author.IsBlocked && !p.Author.IsDeleted
+                            && (category == null || p.Category == category))
                 .OrderByDescending(p => p.CreatedAt)
                 .Skip((page - 1) * PageSize)
                 .Take(PageSize)
@@ -105,19 +117,19 @@ namespace EzzitMustapha_MVC.Controllers
             if (user is null) return RedirectToAction("Index", "Auth");
 
             vm.Pseudo = (vm.Pseudo ?? "").Trim();
-
-            if (ModelState.IsValid)
-            {
-                var lower = vm.Pseudo.ToLowerInvariant();
-                if (ReservedPseudos.Any(r => lower.Contains(r)))
-                    ModelState.AddModelError(nameof(vm.Pseudo), "Ce pseudo est réservé. Choisissez-en un autre.");
-                else if (_myDb.Users.Any(u => u.Id != user.Id && u.Pseudo == vm.Pseudo))
-                    ModelState.AddModelError(nameof(vm.Pseudo), "Ce pseudo est déjà pris. Choisissez-en un autre.");
-            }
-
             bool fromModal = Request.Headers["X-Requested-With"] == "fetch";
+
+            // Règles du ViewModel ([Required], longueur, caractères) puis mots réservés et doublon
+            string? error = null;
+            var lower = vm.Pseudo.ToLowerInvariant();
             if (!ModelState.IsValid)
-                return fromModal ? PseudoError() : View(vm);
+                error = "Ce pseudo n'est pas valide : 3 à 20 caractères (lettres sans accent, chiffres, « _ », « . », « - »).";
+            else if (ReservedPseudos.Any(r => lower.Contains(r)))
+                error = "Ce pseudo est réservé. Choisissez-en un autre.";
+            else if (_myDb.Users.Any(u => u.Id != user.Id && u.Pseudo == vm.Pseudo))
+                error = "Ce pseudo est déjà pris. Choisissez-en un autre.";
+
+            if (error != null) return PseudoError(vm, error, fromModal);
 
             user.Pseudo = vm.Pseudo;
             user.UpdatedAt = DateTime.UtcNow;
@@ -128,8 +140,7 @@ namespace EzzitMustapha_MVC.Controllers
             catch (DbUpdateException)
             {
                 // Deux personnes ont choisi le même pseudo au même moment : l'index unique tranche
-                ModelState.AddModelError(nameof(vm.Pseudo), "Ce pseudo est déjà pris. Choisissez-en un autre.");
-                return fromModal ? PseudoError() : View(vm);
+                return PseudoError(vm, "Ce pseudo est déjà pris. Choisissez-en un autre.", fromModal);
             }
 
             TempData["Success"] = "Votre pseudo est enregistré.";
@@ -158,22 +169,27 @@ namespace EzzitMustapha_MVC.Controllers
             if (user is null) return RedirectToAction("Index", "Auth");
             if (user.Pseudo == null) return AskPseudo(Url.Action(nameof(Create)));
 
-            if (vm.Category != null && !CommunityDisplay.Categories.Contains(vm.Category.Value))
-                ModelState.AddModelError(nameof(vm.Category), "Choisissez une catégorie.");
-
             // Nettoyage : HTML retiré, téléphones / e-mails / liens masqués
             var title = AlertMessageSanitizer.Clean(vm.Title, CommunityDisplay.TitleMaxLength, out var titleMasked);
             var content = AlertMessageSanitizer.Clean(vm.Content, CommunityDisplay.ContentMaxLength, out var contentMasked, keepLineBreaks: true);
-            if (ModelState.IsValid && title.Length < 5)
-                ModelState.AddModelError(nameof(vm.Title), "Le titre doit faire entre 5 et 150 caractères.");
-            if (ModelState.IsValid && content.Length < 10)
-                ModelState.AddModelError(nameof(vm.Content), "Le texte doit faire entre 10 et 4000 caractères.");
-
             var since = DateTime.UtcNow.AddHours(-1);
-            if (ModelState.IsValid && _myDb.Posts.Count(p => p.AuthorId == user.Id && p.CreatedAt > since) >= MaxPostsPerHour)
-                ModelState.AddModelError("", "Vous avez publié beaucoup de messages en peu de temps. Réessayez dans une heure.");
 
-            if (!ModelState.IsValid) return View(vm);
+            // ModelState.IsValid : règles [Required], [StringLength]… du ViewModel (messages sous les champs)
+            string? error = null;
+            if (vm.Category != null && !CommunityDisplay.Categories.Contains(vm.Category.Value))
+                error = "Choisissez une catégorie.";
+            else if (ModelState.IsValid && title.Length < 5)
+                error = "Le titre doit faire entre 5 et 150 caractères.";
+            else if (ModelState.IsValid && content.Length < 10)
+                error = "Le texte doit faire entre 10 et 4000 caractères.";
+            else if (ModelState.IsValid && _myDb.Posts.Count(p => p.AuthorId == user.Id && p.CreatedAt > since) >= MaxPostsPerHour)
+                error = "Vous avez publié beaucoup de messages en peu de temps. Réessayez dans une heure.";
+
+            if (error != null || !ModelState.IsValid)
+            {
+                ViewBag.Error = error;
+                return View(vm);
+            }
 
             var post = new Post
             {
@@ -186,7 +202,6 @@ namespace EzzitMustapha_MVC.Controllers
             _myDb.Posts.Add(post);
             _myDb.SaveChanges();
 
-            _logger.LogInformation("Publication {PostId} créée par l'utilisateur {UserId}", post.Id, user.Id);
             TempData["Success"] = titleMasked || contentMasked
                 ? "Publication en ligne. Les coordonnées et les liens ont été masqués."
                 : "Publication en ligne.";
@@ -201,8 +216,11 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var post = VisiblePosts()
-                .Where(p => p.Id == id)
+            var post = _myDb.Posts
+                .Where(p => p.Id == id
+                            && !p.IsDeleted
+                            && p.ModerationStatus != ModerationStatus.Hidden && p.ModerationStatus != ModerationStatus.Removed
+                            && !p.Author.IsBlocked && !p.Author.IsDeleted)
                 .Select(p => new PostDetailsViewModel
                 {
                     Id = p.Id,
@@ -223,12 +241,24 @@ namespace EzzitMustapha_MVC.Controllers
 
             // Commentaires principaux, les plus récents d'abord, par tranches de 10 (« Voir plus de commentaires »).
             // page = nombre de tranches affichées : ?page=3 montre les 30 plus récents (lien utilisable sans JavaScript).
-            var tops = DisplayedTopComments(id);
-            int topTotal = tops.Count();
-            int maxPage = Math.Max(1, (int)Math.Ceiling(topTotal / (double)CommentsPageSize));
-            page = Math.Clamp(page, 1, maxPage);
+            // Commentaires principaux affichés : visibles, ou retirés (supprimés / masqués) mais avec au moins une réponse visible
+            int topTotal = _myDb.PostComments
+                .Count(c => c.PostId == id && c.ParentCommentId == null
+                    && ((!c.IsDeleted && c.ModerationStatus != ModerationStatus.Hidden && c.ModerationStatus != ModerationStatus.Removed)
+                        || _myDb.PostComments.Any(r => r.ParentCommentId == c.Id && !r.IsDeleted
+                                                       && r.ModerationStatus != ModerationStatus.Hidden
+                                                       && r.ModerationStatus != ModerationStatus.Removed)));
+            int maxPage = (int)Math.Ceiling(topTotal / (double)CommentsPageSize);
+            if (maxPage < 1) maxPage = 1;
+            if (page < 1) page = 1;
+            if (page > maxPage) page = maxPage;
 
-            var topRows = tops
+            var topRows = _myDb.PostComments
+                .Where(c => c.PostId == id && c.ParentCommentId == null
+                    && ((!c.IsDeleted && c.ModerationStatus != ModerationStatus.Hidden && c.ModerationStatus != ModerationStatus.Removed)
+                        || _myDb.PostComments.Any(r => r.ParentCommentId == c.Id && !r.IsDeleted
+                                                       && r.ModerationStatus != ModerationStatus.Hidden
+                                                       && r.ModerationStatus != ModerationStatus.Removed)))
                 .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
                 .Take(page * CommentsPageSize)
                 .Select(c => new CommentRow
@@ -283,7 +313,7 @@ namespace EzzitMustapha_MVC.Controllers
                 };
             }
 
-            // Un commentaire retiré (supprimé ou masqué) n'est gardé que s'il a des réponses (voir DisplayedTopComments)
+            // Un commentaire retiré (supprimé ou masqué) n'est gardé que s'il a des réponses (voir Details)
             foreach (var top in topRows)
             {
                 var item = ToItem(top);
@@ -293,8 +323,11 @@ namespace EzzitMustapha_MVC.Controllers
 
             post.HasPseudo = user.Pseudo != null;
             // Colonne de droite : dernières publications de la même catégorie
-            post.Related = VisiblePosts()
-                .Where(p => p.Category == post.Category && p.Id != post.Id)
+            post.Related = _myDb.Posts
+                .Where(p => p.Category == post.Category && p.Id != post.Id
+                            && !p.IsDeleted
+                            && p.ModerationStatus != ModerationStatus.Hidden && p.ModerationStatus != ModerationStatus.Removed
+                            && !p.Author.IsBlocked && !p.Author.IsDeleted)
                 .OrderByDescending(p => p.CreatedAt)
                 .Take(4)
                 .Select(p => new RelatedPostItem
@@ -319,7 +352,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var post = VisiblePosts().FirstOrDefault(p => p.Id == id);
+            var post = FindVisiblePost(id);
             if (post is null) return NotFound();
             if (user.Pseudo == null) return AskPseudo(Url.Action(nameof(Details), new { id }));
 
@@ -411,7 +444,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var post = VisiblePosts().FirstOrDefault(p => p.Id == id);
+            var post = FindVisiblePost(id);
             if (post is null) return NotFound();
             if (user.Pseudo == null) return AskPseudo(returnUrl ?? Url.Action(nameof(Details), new { id }));
 
@@ -464,7 +497,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var post = VisiblePosts().FirstOrDefault(p => p.Id == id);
+            var post = FindVisiblePost(id);
             if (post is null) return NotFound();
 
             var back = Url.Action(nameof(Details), new { id })!;
@@ -487,7 +520,7 @@ namespace EzzitMustapha_MVC.Controllers
             var comment = _myDb.PostComments.FirstOrDefault(c => c.Id == id && !c.IsDeleted
                                                                  && c.ModerationStatus != ModerationStatus.Hidden
                                                                  && c.ModerationStatus != ModerationStatus.Removed);
-            if (comment is null || !VisiblePosts().Any(p => p.Id == comment.PostId)) return NotFound();
+            if (comment is null || FindVisiblePost(comment.PostId) == null) return NotFound();
 
             var back = CommentUrl(comment.PostId, comment.Id);
             if (comment.AuthorId == user.Id)
@@ -538,7 +571,6 @@ namespace EzzitMustapha_MVC.Controllers
             if (targetType == ReportTargetType.Post) _staff.NewReport("publication du forum");
             else _staff.NewReport("commentaire du forum");
 
-            _logger.LogInformation("Signalement forum ({TargetType} {TargetId}) par l'utilisateur {UserId}", targetType, targetId, userId);
             TempData["Success"] = "Merci. Notre équipe de modération va examiner ce contenu.";
             return LocalRedirect(back);
         }
@@ -558,7 +590,6 @@ namespace EzzitMustapha_MVC.Controllers
             post.SoftDelete();
             _myDb.SaveChanges();
 
-            _logger.LogInformation("Publication {PostId} supprimée par son auteur {UserId}", post.Id, user.Id);
             TempData["Success"] = "Publication supprimée.";
             return RedirectToAction(nameof(Index));
         }
@@ -573,7 +604,7 @@ namespace EzzitMustapha_MVC.Controllers
             var comment = _myDb.PostComments.FirstOrDefault(c => c.Id == id && c.AuthorId == user.Id && !c.IsDeleted);
             if (comment is null) return NotFound();
 
-            var post = VisiblePosts().FirstOrDefault(p => p.Id == comment.PostId);
+            var post = FindVisiblePost(comment.PostId);
             if (post is null) return NotFound();
 
             comment.SoftDelete();
@@ -591,16 +622,6 @@ namespace EzzitMustapha_MVC.Controllers
         // ==================== OUTILS ====================
 
         // Ligne de commentaire lue en base (avant mise en forme pour la vue)
-        // Commentaires principaux affichés : visibles, ou retirés (supprimés / masqués) mais avec au moins une réponse visible
-        private IQueryable<PostComment> DisplayedTopComments(int postId)
-        {
-            return _myDb.PostComments.Where(c => c.PostId == postId && c.ParentCommentId == null
-                && ((!c.IsDeleted && c.ModerationStatus != ModerationStatus.Hidden && c.ModerationStatus != ModerationStatus.Removed)
-                    || _myDb.PostComments.Any(r => r.ParentCommentId == c.Id && !r.IsDeleted
-                                                   && r.ModerationStatus != ModerationStatus.Hidden
-                                                   && r.ModerationStatus != ModerationStatus.Removed)));
-        }
-
         // Adresse d'un commentaire (ou d'une réponse) avec assez de commentaires chargés pour qu'il soit affiché
         private string CommentUrl(int postId, int commentId)
         {
@@ -610,8 +631,14 @@ namespace EzzitMustapha_MVC.Controllers
             if (target != null)
             {
                 var top = _myDb.PostComments.Where(c => c.Id == target.TopId).Select(c => new { c.Id, c.CreatedAt }).First();
-                int newer = DisplayedTopComments(postId)
-                    .Count(c => c.CreatedAt > top.CreatedAt || (c.CreatedAt == top.CreatedAt && c.Id > top.Id));
+                // Commentaires principaux affichés (même règle que dans Details) plus récents que celui-ci
+                int newer = _myDb.PostComments
+                    .Count(c => c.PostId == postId && c.ParentCommentId == null
+                    && ((!c.IsDeleted && c.ModerationStatus != ModerationStatus.Hidden && c.ModerationStatus != ModerationStatus.Removed)
+                        || _myDb.PostComments.Any(r => r.ParentCommentId == c.Id && !r.IsDeleted
+                                                       && r.ModerationStatus != ModerationStatus.Hidden
+                                                       && r.ModerationStatus != ModerationStatus.Removed))
+                                && (c.CreatedAt > top.CreatedAt || (c.CreatedAt == top.CreatedAt && c.Id > top.Id)));
                 page = newer / CommentsPageSize + 1;
             }
             return Url.Action(nameof(Details), new { id = postId, page = page > 1 ? page : (int?)null }) + "#commentaire-" + commentId;
@@ -630,11 +657,12 @@ namespace EzzitMustapha_MVC.Controllers
         }
 
         // Réponse de la fenêtre « Choisir mon pseudo » : premier message d'erreur seulement
-        private IActionResult PseudoError()
+        // Fenêtre du pseudo (fetch) : réponse JSON ; page classique : message en haut du formulaire
+        private IActionResult PseudoError(PseudoViewModel vm, string error, bool fromModal)
         {
-            var error = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault()
-                        ?? "Ce pseudo n'est pas valide.";
-            return Json(new { ok = false, error });
+            if (fromModal) return Json(new { ok = false, error = error });
+            ViewBag.Error = error;
+            return View("Pseudo", vm);
         }
 
         private IActionResult AskPseudo(string? returnUrl)

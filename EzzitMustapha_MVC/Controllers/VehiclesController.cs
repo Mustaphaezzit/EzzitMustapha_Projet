@@ -12,14 +12,12 @@ namespace EzzitMustapha_MVC.Controllers
     {
         private const int MaxVehiclesPerUser = 5;
         private readonly DocumentStorage _documents;
-        private readonly ILogger<VehiclesController> _logger;
         private readonly StaffNotificationService _staff;
 
-        public VehiclesController(MyDbContext myDb, DocumentStorage documents, StaffNotificationService staff, ILogger<VehiclesController> logger) : base(myDb)
+        public VehiclesController(MyDbContext myDb, DocumentStorage documents, StaffNotificationService staff) : base(myDb)
         {
             _documents = documents;
             _staff = staff;
-            _logger = logger;
         }
 
         // ==================== LISTE ====================
@@ -150,19 +148,18 @@ namespace EzzitMustapha_MVC.Controllers
                 return RedirectToAction("Index");
             }
 
-            if (vm.Year != null && vm.Year.Value > DateTime.UtcNow.Year + 1)
-            {
-                ModelState.AddModelError(nameof(vm.Year), "Année invalide.");
-            }
-
             var rawPlate = vm.LicensePlate ?? "";
             var plateNormalized = VehicleService.NormalizePlate(rawPlate);
 
             // 0 : nouveau véhicule, aucun véhicule à exclure de la recherche de doublon
-            string extension = CheckPlateAndDocument(plateNormalized, vm.RegistrationDocument, user.Id, 0);
+            string? error;
+            string extension = CheckPlateAndDocument(plateNormalized, vm.RegistrationDocument, user.Id, 0, out error);
+            if (vm.Year != null && vm.Year.Value > DateTime.UtcNow.Year + 1) error = "Année invalide.";
 
-            if (!ModelState.IsValid)
+            // ModelState.IsValid : règles [Required]… du ViewModel (messages sous les champs)
+            if (error != null || !ModelState.IsValid)
             {
+                ViewBag.Error = error;
                 this.ToastError("Veuillez corriger les champs en erreur avant de continuer.");
                 return View(vm);
             }
@@ -199,12 +196,11 @@ namespace EzzitMustapha_MVC.Controllers
                 this.ToastSuccess("Véhicule ajouté. Votre carte grise est en cours de vérification : vous serez prévenu par e-mail dès la décision.");
                 return RedirectToAction("Details", new { id = vehicle.Id });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 if (storedFileName is not null) _documents.Delete(storedFileName);
 
-                // Détail technique dans les logs (type d'erreur seulement), message générique pour l'utilisateur
-                _logger.LogError("Échec de l'ajout d'un véhicule pour l'utilisateur {UserId} ({Error})", user.Id, ex.GetType().Name);
+                // Message générique pour l'utilisateur : jamais le détail technique de l'erreur
                 this.ToastError("Une erreur est survenue lors de l'enregistrement. Veuillez réessayer.");
                 return View(vm);
             }
@@ -350,7 +346,7 @@ namespace EzzitMustapha_MVC.Controllers
 
         // ==================== OUTILS ====================
 
-        // Véhicule de l'utilisateur connecté (non supprimé), sinon null => 404
+        // Véhicule de l'utilisateur connecté (non supprimé), sinon null → 404
         private Vehicle? FindMyVehicle(int id, int userId)
         {
             return _myDb.Vehicles.FirstOrDefault(v => v.Id == id && v.OwnerId == userId && !v.IsDeleted);
@@ -361,14 +357,15 @@ namespace EzzitMustapha_MVC.Controllers
             return _myDb.Vehicles.Count(v => v.OwnerId == userId && !v.IsDeleted) >= MaxVehiclesPerUser;
         }
 
-        // Vérifie la plaque et le fichier de la carte grise (ajout et renvoi). Les erreurs vont dans ModelState.
+        // Vérifie la plaque et le fichier de la carte grise (ajout et renvoi).
         // excludeVehicleId : véhicule à ignorer dans la recherche de doublon (0 pour un nouveau véhicule).
-        // Renvoie l'extension détectée du fichier ("" si le fichier est absent ou invalide).
-        private string CheckPlateAndDocument(string plateNormalized, IFormFile? document, int userId, int excludeVehicleId)
+        // error : première erreur trouvée, sinon null. Renvoie l'extension détectée du fichier ("" si absent ou invalide).
+        private string CheckPlateAndDocument(string plateNormalized, IFormFile? document, int userId, int excludeVehicleId, out string? error)
         {
+            error = null;
             if (plateNormalized.Length < 2)
             {
-                ModelState.AddModelError("LicensePlate", "Plaque d'immatriculation invalide.");
+                error = "Plaque d'immatriculation invalide.";
             }
             else
             {
@@ -376,16 +373,14 @@ namespace EzzitMustapha_MVC.Controllers
                                                            && v.OwnerId == userId
                                                            && !v.IsDeleted
                                                            && v.LicensePlateNormalized == plateNormalized);
-                if (alreadyUsed)
-                {
-                    ModelState.AddModelError("LicensePlate", "Vous avez déjà enregistré un véhicule avec cette plaque.");
-                }
+                if (alreadyUsed) error = "Vous avez déjà enregistré un véhicule avec cette plaque.";
             }
 
             string extension = "";
-            if (document != null && !_documents.TryValidate(document, out extension, out var documentError))
+            string documentError;
+            if (document != null && !_documents.TryValidate(document, out extension, out documentError))
             {
-                ModelState.AddModelError("RegistrationDocument", documentError);
+                if (error == null) error = documentError;
             }
             return extension;
         }
@@ -470,10 +465,12 @@ namespace EzzitMustapha_MVC.Controllers
             var rawPlate = vm.LicensePlate ?? "";
             var plateNormalized = VehicleService.NormalizePlate(rawPlate);
 
-            string extension = CheckPlateAndDocument(plateNormalized, vm.RegistrationDocument, user.Id, vehicle.Id);
+            string? error;
+            string extension = CheckPlateAndDocument(plateNormalized, vm.RegistrationDocument, user.Id, vehicle.Id, out error);
 
-            if (!ModelState.IsValid)
+            if (error != null || !ModelState.IsValid)
             {
+                ViewBag.Error = error;
                 this.ToastError("Veuillez corriger les champs en erreur avant de continuer.");
                 return View(vm);
             }
@@ -508,12 +505,11 @@ namespace EzzitMustapha_MVC.Controllers
                 this.ToastSuccess("Nouveau document envoyé. Votre véhicule est de nouveau en cours de vérification.");
                 return RedirectToAction("Details", new { id = vehicle.Id });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 if (storedFileName is not null) _documents.Delete(storedFileName);
 
-                // Détail technique dans les logs (type d'erreur seulement), message générique pour l'utilisateur
-                _logger.LogError("Échec du renvoi de la carte grise du véhicule {VehicleId} ({Error})", vehicle.Id, ex.GetType().Name);
+                // Message générique pour l'utilisateur : jamais le détail technique de l'erreur
                 this.ToastError("Une erreur est survenue lors de l'envoi. Veuillez réessayer.");
                 return View(vm);
             }

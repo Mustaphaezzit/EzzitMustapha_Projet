@@ -22,6 +22,7 @@
     <form asp-action="Pseudo" method="post" class="bg-white border border-neutral-200 rounded-3xl p-6 sm:p-8 space-y-5">
         <div asp-validation-summary="ModelOnly" role="alert"
              class="bg-[#fef3f2] border border-[#fecdca] text-[#d92d20] px-4 py-3 rounded-xl text-sm"></div>
+        <partial name="_FormError" />
         <input type="hidden" asp-for="ReturnUrl" />
 
         <div>

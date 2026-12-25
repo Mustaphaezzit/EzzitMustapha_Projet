@@ -1,11 +1,11 @@
-@model EzzitMustapha_MVC.Models.AdminUserDetailsViewModel
+﻿@model EzzitMustapha_MVC.Models.AdminUserDetailsViewModel
 @using EzzitMustapha_MVC.Entities.Enums
 @{
     ViewData["Title"] = Model.FullName;
     ViewData["ActiveNav"] = "admin-users";
 
-    var role = AdminUserDisplay.Role(Model.Role);
     const string inputClass = "nb-input";
+    string backTab = ViewData["ActiveSub"] as string ?? "all";
     var stats = new (string Label, int Value, string Icon, bool Warn)[]
     {
         ("Véhicules (validés)", Model.VehicleCount, "car", false),
@@ -19,8 +19,8 @@
 }
 
 <div class="w-full space-y-6">
-    <a asp-action="Index" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
-        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i><span>Retour aux utilisateurs</span>
+    <a asp-action="Index" asp-route-tab="@(backTab == "all" ? null : backTab)" class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] inline-flex items-center gap-1.5 transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i><span>Retour à la liste</span>
     </a>
 
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -34,10 +34,18 @@
             </div>
         </div>
         <div class="flex flex-wrap gap-2">
-            <span class="text-xs font-medium px-2.5 py-1 rounded-full border @role.Classes">@role.Label</span>
+            <span class="text-xs font-medium px-2.5 py-1 rounded-full border @AdminUserDisplay.RoleClasses(Model.Role)">@AdminUserDisplay.RoleLabel(Model.Role)</span>
             @if (Model.IsBlocked)
             {
-                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#d92d20] text-white inline-flex items-center gap-1"><i data-lucide="ban" class="w-3.5 h-3.5"></i>Bloqué</span>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#d92d20] text-white inline-flex items-center gap-1"><i data-lucide="user-x" class="w-3.5 h-3.5"></i>Désactivé</span>
+            }
+            @if (Model.IsDeleted)
+            {
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-neutral-200 text-neutral-700 inline-flex items-center gap-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i>@(Model.IsPurged ? "Données effacées" : "Dans la corbeille")</span>
+            }
+            @if (Model.CanEdit)
+            {
+                <a asp-action="Edit" asp-route-id="@Model.Id" class="text-xs font-medium px-3 py-1 rounded-full border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1 transition"><i data-lucide="pencil" class="w-3.5 h-3.5"></i>Modifier</a>
             }
             @if (Model.IsLocked)
             {
@@ -49,7 +57,7 @@
     @if (Model.IsBlocked)
     {
         <div class="bg-[#fef3f2] border border-[#fecdca] rounded-2xl px-4 py-3 text-sm text-[#b42318]">
-            <p class="font-medium flex items-center gap-2"><i data-lucide="ban" class="w-4 h-4"></i>Bloqué@(Model.BlockedAt.HasValue ? $" le {Model.BlockedAt.Value.ToLocalTime():dd/MM/yyyy à HH:mm}" : "")</p>
+            <p class="font-medium flex items-center gap-2"><i data-lucide="user-x" class="w-4 h-4"></i>Désactivé@(Model.BlockedAt.HasValue ? $" le {Model.BlockedAt.Value.ToLocalTime():dd/MM/yyyy à HH:mm}" : "")</p>
             @if (!string.IsNullOrEmpty(Model.BlockedReason))
             {
                 <p class="mt-1 whitespace-pre-line break-words">Motif : @Model.BlockedReason</p>
@@ -115,14 +123,16 @@
                         {
                             <li class="flex items-start justify-between gap-3">
                                 <span>
-                                    <span class="font-medium">@AdminUserDisplay.Action(h.Action)</span>
+                                    <span class="font-medium">@AdminAuditDisplay.ActionLabel(h.Action)</span>
                                     @if (!string.IsNullOrEmpty(h.Details))
                                     {
                                         <span class="text-neutral-500">(@h.Details)</span>
                                     }
                                     <span class="block text-xs text-neutral-500">par @h.StaffName</span>
                                 </span>
-                                <span class="text-xs text-neutral-400 whitespace-nowrap">@h.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                                <span class="text-xs text-neutral-400 whitespace-nowrap text-end">@h.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                    <a asp-controller="AdminAudit" asp-action="Details" asp-route-id="@h.Id" class="block text-[#0a0a0a] font-medium hover:underline mt-0.5">Voir le détail</a>
+                                </span>
                             </li>
                         }
                     </ol>
@@ -132,11 +142,39 @@
 
         <!-- ==================== ACTIONS ==================== -->
         <aside class="lg:col-span-4 space-y-6">
-            @if (Model.IsMe)
+            @if (Model.IsDeleted)
+            {
+                <!-- Corbeille -->
+                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3" aria-labelledby="trashTitle">
+                    <h2 id="trashTitle" class="text-base font-semibold text-[#0a0a0a]">Corbeille</h2>
+                    @if (Model.IsPurged)
+                    {
+                        <p class="text-sm text-neutral-500">Ce compte a été supprimé définitivement : ses données personnelles sont effacées. Il ne peut plus être restauré.</p>
+                    }
+                    else
+                    {
+                        <p class="text-sm text-neutral-500">Supprimé@(Model.DeletedAt.HasValue ? $" le {Model.DeletedAt.Value.ToLocalTime():dd/MM/yyyy à HH:mm}" : ""). La personne ne peut plus se connecter et ses contenus sont masqués.</p>
+                        <form asp-action="Restore" asp-route-id="@Model.Id" method="post"
+                              data-confirm="Le compte et ses contenus redeviennent actifs." data-confirm-title="Restaurer ce compte ?" data-confirm-ok="Restaurer" data-confirm-tone="neutral">
+                            <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] hover:bg-neutral-800 inline-flex items-center justify-center gap-2 transition">
+                                <i data-lucide="undo-2" class="w-4 h-4"></i>Restaurer le compte
+                            </button>
+                        </form>
+                        <form asp-action="Purge" asp-route-id="@Model.Id" method="post"
+                              data-confirm="Action IRRÉVERSIBLE : les données personnelles sont effacées et le compte ne pourra plus être restauré."
+                              data-confirm-title="Supprimer définitivement ?" data-confirm-ok="Supprimer définitivement" data-confirm-tone="danger">
+                            <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-[#d92d20] text-white hover:bg-[#b42318] inline-flex items-center justify-center gap-2 transition">
+                                <i data-lucide="octagon-x" class="w-4 h-4"></i>Supprimer définitivement
+                            </button>
+                        </form>
+                    }
+                </section>
+            }
+            else if (Model.IsMe)
             {
                 <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 text-sm text-neutral-600 flex items-start gap-2.5">
                     <i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
-                    <p>C'est votre compte : vous ne pouvez ni le bloquer ni changer votre rôle.</p>
+                    <p>C'est votre compte : vous ne pouvez ni le désactiver, ni le supprimer, ni changer votre rôle ici.</p>
                 </section>
             }
             else
@@ -146,7 +184,7 @@
                     <h2 id="roleTitle" class="text-base font-semibold text-[#0a0a0a]">Rôle</h2>
                     @if (!Model.CanChangeRole)
                     {
-                        <p class="text-sm text-neutral-500">Débloquez d'abord ce compte pour changer son rôle.</p>
+                        <p class="text-sm text-neutral-500">Activez d'abord ce compte pour changer son rôle.</p>
                     }
                     else
                     {
@@ -158,7 +196,7 @@
                                 {
                                     <label class="flex items-center gap-2.5 px-3 py-2 rounded-xl border border-neutral-200 text-sm cursor-pointer hover:bg-neutral-50 has-[:checked]:border-[#0a0a0a] has-[:checked]:bg-neutral-50">
                                         <input type="radio" name="role" value="@r" checked="@(Model.Role == r)" class="accent-[#0a0a0a]" />
-                                        <span>@AdminUserDisplay.Role(r).Label</span>
+                                        <span>@AdminUserDisplay.RoleLabel(r)</span>
                                     </label>
                                 }
                             </div>
@@ -173,42 +211,62 @@
                     }
                 </section>
 
-                <!-- Blocage -->
-                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3" aria-labelledby="blockTitle">
-                    <h2 id="blockTitle" class="text-base font-semibold text-[#0a0a0a]">Blocage</h2>
+                <!-- Activation -->
+                <section id="desactiver" class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3 scroll-mt-24" aria-labelledby="blockTitle">
+                    <h2 id="blockTitle" class="text-base font-semibold text-[#0a0a0a]">Activation du compte</h2>
                     @if (Model.IsBlocked)
                     {
                         <form asp-action="Unblock" asp-route-id="@Model.Id" method="post"
                               data-confirm="La personne pourra de nouveau se connecter ; ses publications et annonces redeviennent visibles."
-                              data-confirm-title="Débloquer ce compte ?" data-confirm-ok="Débloquer" data-confirm-tone="neutral">
+                              data-confirm-title="Activer ce compte ?" data-confirm-ok="Activer" data-confirm-tone="neutral">
                             <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] border-[1.5px] border-[#0a0a0a] hover:bg-white hover:text-[#0a0a0a] inline-flex items-center justify-center gap-2 transition">
-                                <i data-lucide="unlock" class="w-4 h-4"></i>Débloquer le compte
+                                <i data-lucide="user-check" class="w-4 h-4"></i>Activer le compte
                             </button>
                         </form>
                     }
                     else if (!Model.CanBlock)
                     {
-                        <p class="text-sm text-neutral-500">Un Admin ne peut pas être bloqué : changez d'abord son rôle.</p>
+                        <p class="text-sm text-neutral-500">Un Admin ne peut pas être désactivé : changez d'abord son rôle.</p>
                     }
                     else
                     {
                         <form asp-action="Block" asp-route-id="@Model.Id" method="post" class="space-y-3"
                               data-confirm="La personne est déconnectée à sa prochaine action et ne peut plus se connecter. Ses publications et annonces sont masquées."
-                              data-confirm-title="Bloquer ce compte ?" data-confirm-ok="Bloquer" data-confirm-tone="danger">
+                              data-confirm-title="Désactiver ce compte ?" data-confirm-ok="Désactiver" data-confirm-tone="danger">
                             <div>
                                 <label for="blockReason" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Motif <span class="text-[#d92d20]" aria-hidden="true">*</span></label>
                                 <textarea id="blockReason" name="reason" rows="3" required minlength="@AdminUserDisplay.BlockReasonMinLength" maxlength="@AdminUserDisplay.BlockReasonMaxLength"
                                           class="@inputClass resize-none" placeholder="Visible de l'équipe seulement"></textarea>
                             </div>
-                            <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition bg-[#d92d20] text-white hover:bg-[#b42318]">
-                                <i data-lucide="ban" class="w-4 h-4"></i>Bloquer le compte
+                            <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition bg-amber-600 text-white hover:bg-amber-700">
+                                <i data-lucide="user-x" class="w-4 h-4"></i>Désactiver le compte
+                            </button>
+                        </form>
+                    }
+                </section>
+
+                <!-- Suppression (corbeille) -->
+                <section class="bg-white border border-[#fecdca] rounded-3xl p-5 sm:p-6 space-y-3" aria-labelledby="deleteTitle">
+                    <h2 id="deleteTitle" class="text-base font-semibold text-[#d92d20]">Supprimer le compte</h2>
+                    @if (!Model.CanDelete)
+                    {
+                        <p class="text-sm text-neutral-500">C'est le dernier Admin actif : il ne peut pas être supprimé.</p>
+                    }
+                    else
+                    {
+                        <p class="text-sm text-neutral-500">Suppression logique : le compte va dans la corbeille, d'où il peut être restauré ou supprimé définitivement.</p>
+                        <form asp-action="Delete" asp-route-id="@Model.Id" method="post"
+                              data-confirm="Le compte va dans la corbeille : il ne peut plus se connecter et ses contenus sont masqués. Vous pourrez le restaurer."
+                              data-confirm-title="Supprimer ce compte ?" data-confirm-ok="Mettre à la corbeille" data-confirm-tone="danger">
+                            <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold border-[1.5px] border-[#d92d20] text-[#d92d20] bg-white hover:bg-[#fef3f2] inline-flex items-center justify-center gap-2 transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>Mettre à la corbeille
                             </button>
                         </form>
                     }
                 </section>
             }
 
-            @if (Model.IsLocked)
+            @if (Model.IsLocked && !Model.IsDeleted)
             {
                 <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3" aria-labelledby="lockTitle">
                     <h2 id="lockTitle" class="text-base font-semibold text-[#0a0a0a]">Verrouillage</h2>

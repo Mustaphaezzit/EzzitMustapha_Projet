@@ -11,13 +11,11 @@ namespace EzzitMustapha_MVC.Services
     {
         private readonly MyDbContext _myDb;
         private readonly NotificationPushService _push;
-        private readonly ILogger<StaffNotificationService> _logger;
 
-        public StaffNotificationService(MyDbContext myDb, NotificationPushService push, ILogger<StaffNotificationService> logger)
+        public StaffNotificationService(MyDbContext myDb, NotificationPushService push)
         {
             _myDb = myDb;
             _push = push;
-            _logger = logger;
         }
 
         public void VehicleToReview(int vehicleId)
@@ -62,10 +60,9 @@ namespace EzzitMustapha_MVC.Services
                     _push.PushNew(id, title);
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                // Pas de contenu ni d'identité dans le log : le type de référence et le type d'erreur seulement
-                _logger.LogWarning("Notification de l'équipe non envoyée ({Reference}, {Error})", referenceType, ex.GetType().Name);
+                // Si la notification échoue, l'action de l'utilisateur (déjà enregistrée) n'est pas annulée
             }
         }
     }

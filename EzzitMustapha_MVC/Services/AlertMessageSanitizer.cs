@@ -18,7 +18,10 @@ namespace EzzitMustapha_MVC.Services
         private static readonly Regex InlineSpaces = new(@"[ \t\f\v]{2,}", RegexOptions.Compiled);
         private static readonly Regex ManyNewLines = new(@"\n{3,}", RegexOptions.Compiled);
 
-        public static string Clean(string? message, out bool masked) => Clean(message, MaxLength, out masked);
+        public static string Clean(string? message, out bool masked)
+        {
+            return Clean(message, MaxLength, out masked);
+        }
 
         // Même nettoyage avec une autre longueur maximale (forum : titre 150, texte 4000, commentaire 1000).
         // keepLineBreaks : garde les paragraphes (au plus une ligne vide de suite) au lieu de tout mettre sur une ligne.
@@ -33,7 +36,7 @@ namespace EzzitMustapha_MVC.Services
             var before = text;
             text = Emails.Replace(text, Mask);
             text = Urls.Replace(text, Mask);
-            text = Phones.Replace(text, m => CountDigits(m.Value) >= 8 ? Mask : m.Value);
+            text = Phones.Replace(text, MaskPhone);
             masked = text != before;
 
             if (keepLineBreaks)
@@ -50,6 +53,16 @@ namespace EzzitMustapha_MVC.Services
             return text.Length > maxLength ? text.Substring(0, maxLength) : text;
         }
 
-        private static int CountDigits(string value) => value.Count(char.IsDigit);
+        // Appelée par Phones.Replace pour chaque suite qui ressemble à un numéro : masquée à partir de 8 chiffres
+        private static string MaskPhone(Match m)
+        {
+            if (CountDigits(m.Value) >= 8) return Mask;
+            return m.Value;
+        }
+
+        private static int CountDigits(string value)
+        {
+            return value.Count(char.IsDigit);
+        }
     }
 }

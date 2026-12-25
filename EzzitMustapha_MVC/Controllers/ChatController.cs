@@ -35,8 +35,28 @@ namespace EzzitMustapha_MVC.Controllers
             var conversation = FindOpen(token);
             if (conversation is null) return Ended();
 
-            var vm = new ChatViewModel { JustSent = TempData["ChatJustSent"] is true };
-            return View("Index", Fill(vm, conversation, token));
+            var info = _myDb.VehicleAlerts
+                .Where(a => a.Id == conversation.AlertId)
+                .Select(a => new { a.Category, a.Vehicle.Brand, a.Vehicle.Model, a.Vehicle.Color })
+                .First();
+            var category = AlertDisplay.Category(info.Category);
+
+            var vm = new ChatViewModel();
+            vm.JustSent = TempData["ChatJustSent"] is true;
+            vm.Token = token;
+            vm.Brand = info.Brand;
+            vm.Model = info.Model;
+            vm.Color = info.Color;
+            vm.CategoryLabel = category.Label;
+            vm.CategoryIcon = category.Icon;
+            vm.ExpiresAt = conversation.ExpiresAt ?? DateTime.UtcNow;
+            vm.Messages = _conversations.LoadMessages(conversation.Id, null);
+
+            // Envoi refusé (voir le POST) : le message d'erreur et le texte tapé reviennent par TempData
+            ViewBag.Error = TempData["ChatError"];
+            vm.Message = TempData["ChatMessage"] as string;
+
+            return View("Index", vm);
         }
 
         // ==================== ENVOI D'UN MESSAGE ====================
@@ -54,20 +74,20 @@ namespace EzzitMustapha_MVC.Controllers
                 && (session.BlacklistedUntil is null || session.BlacklistedUntil > DateTime.UtcNow))
                 return RedirectToAction(nameof(Index), new { token });
 
+            // ModelState.IsValid : règles [Required] et [StringLength(300)] de ChatViewModel.Message
+            string? error = null;
             if (!ModelState.IsValid)
-                return View("Index", Fill(vm, conversation, token));
+                error = "Écrivez un message de 300 caractères au maximum.";
+            else
+                // Nettoyage, limite (5 messages / 10 min), enregistrement et notification du propriétaire
+                error = _conversations.Send(conversation, null, conversation.ScannerSessionId, vm.Message, out _);
 
-            // Nettoyage, limite (5 messages / 10 min), enregistrement et notification du propriétaire
-            var error = _conversations.Send(conversation, null, conversation.ScannerSessionId, vm.Message, out _);
-            if (error is not null)
+            // Erreur : retour à la page (Post/Redirect/Get) avec le message d'erreur et le texte tapé
+            if (error != null)
             {
-                if (error.StartsWith("Vous avez envoyé"))
-                {
-                    Response.StatusCode = StatusCodes.Status429TooManyRequests;
-                    Response.Headers.RetryAfter = "600";
-                }
-                ModelState.AddModelError(nameof(vm.Message), error);
-                return View("Index", Fill(vm, conversation, token));
+                TempData["ChatError"] = error;
+                TempData["ChatMessage"] = vm.Message;
+                return Redirect(Url.Action(nameof(Index), new { token }) + "#chatForm");
             }
 
             if (session is not null)
@@ -114,7 +134,7 @@ namespace EzzitMustapha_MVC.Controllers
         // ==================== OUTILS ====================
 
         // Conversation ouverte : non fermée, non expirée, alerte visible (pas signalée comme abus), véhicule non supprimé.
-        // Sinon null => même page neutre pour tous les cas.
+        // Sinon null → même page neutre pour tous les cas.
         private Conversation? FindOpen(string? token)
         {
             if (string.IsNullOrWhiteSpace(token) || token.Length > ConversationToken.MaxLength) return null;
@@ -136,27 +156,10 @@ namespace EzzitMustapha_MVC.Controllers
                 && !c.Alert.Vehicle.IsDeleted);
         }
 
-        private ChatViewModel Fill(ChatViewModel vm, Conversation conversation, string token)
-        {
-            var info = _myDb.VehicleAlerts
-                .Where(a => a.Id == conversation.AlertId)
-                .Select(a => new { a.Category, a.Vehicle.Brand, a.Vehicle.Model, a.Vehicle.Color })
-                .First();
-
-            var category = AlertDisplay.Category(info.Category);
-
-            vm.Token = token;
-            vm.Brand = info.Brand;
-            vm.Model = info.Model;
-            vm.Color = info.Color;
-            vm.CategoryLabel = category.Label;
-            vm.CategoryIcon = category.Icon;
-            vm.ExpiresAt = conversation.ExpiresAt ?? DateTime.UtcNow;
-            vm.Messages = _conversations.LoadMessages(conversation.Id, null);
-            return vm;
-        }
-
         // Même vue, même code HTTP, même texte pour tous les cas invalides
-        private IActionResult Ended() => View("Ended");
+        private IActionResult Ended()
+        {
+            return View("Ended");
+        }
     }
 }

@@ -19,21 +19,24 @@ namespace EzzitMustapha_MVC.Models
             ListingCategory.Parts, ListingCategory.Accessories, ListingCategory.Services, ListingCategory.Vehicles, ListingCategory.Other
         };
 
-        public static (string Label, string Icon) Category(ListingCategory category) => category switch
+        public static (string Label, string Icon) Category(ListingCategory category)
         {
-            ListingCategory.Parts => ("Pièces", "cog"),
-            ListingCategory.Accessories => ("Accessoires", "package"),
-            ListingCategory.Services => ("Services", "wrench"),
-            ListingCategory.Vehicles => ("Véhicules", "car-front"),
-            _ => ("Autre", "tag")
-        };
+            switch (category)
+            {
+                case ListingCategory.Parts: return ("Pièces", "cog");
+                case ListingCategory.Accessories: return ("Accessoires", "package");
+                case ListingCategory.Services: return ("Services", "wrench");
+                case ListingCategory.Vehicles: return ("Véhicules", "car-front");
+                default: return ("Autre", "tag");
+            }
+        }
 
-        public static string Condition(ListingCondition? condition) => condition switch
+        public static string Condition(ListingCondition? condition)
         {
-            ListingCondition.New => "Neuf",
-            ListingCondition.Used => "Occasion",
-            _ => ""
-        };
+            if (condition == ListingCondition.New) return "Neuf";
+            if (condition == ListingCondition.Used) return "Occasion";
+            return "";
+        }
 
         // Liste fermée : le filtre par ville fonctionne sans fautes de frappe
         public static readonly string[] Cities =
@@ -94,7 +97,11 @@ namespace EzzitMustapha_MVC.Models
         public DateTime ExpiresAt { get; set; }
         public bool IsSold { get; set; }
         public bool IsHidden { get; set; }              // masquée par la modération (visible du vendeur seulement)
-        public bool IsExpired => !IsSold && ExpiresAt <= DateTime.UtcNow;
+
+        public bool IsExpired
+        {
+            get { return !IsSold && ExpiresAt <= DateTime.UtcNow; }
+        }
     }
 
     // ==================== CRÉATION / MODIFICATION ====================
@@ -144,14 +151,33 @@ namespace EzzitMustapha_MVC.Models
         public bool IsSold { get; set; }
         public DateTime? SoldAt { get; set; }
         public bool IsHidden { get; set; }
-        public bool IsExpired => !IsSold && ExpiresAt <= DateTime.UtcNow;
-        public bool CanRenew => IsMine && !IsSold && !IsHidden && ExpiresAt <= DateTime.UtcNow.AddDays(7);   // expirée ou dans les 7 derniers jours
+
+        public bool IsExpired
+        {
+            get { return !IsSold && ExpiresAt <= DateTime.UtcNow; }
+        }
+
+        // Expirée ou dans les 7 derniers jours
+        public bool CanRenew
+        {
+            get { return IsMine && !IsSold && !IsHidden && ExpiresAt <= DateTime.UtcNow.AddDays(7); }
+        }
+
         public List<ListingListItem> Related { get; set; } = new();   // même catégorie
 
         // Contact (étape 11c-2)
         public bool HasPseudo { get; set; }
         public int? MyConversationId { get; set; }      // acheteur : conversation déjà ouverte avec le vendeur
         public int InterestedCount { get; set; }        // vendeur : nombre de personnes qui ont écrit
-        public string DefaultMessage => $"Bonjour, votre annonce « {(Title.Length > 60 ? Title.Substring(0, 60) + "…" : Title)} » est-elle toujours disponible ?";
+
+        public string DefaultMessage
+        {
+            get
+            {
+                string shortTitle = Title;
+                if (Title.Length > 60) shortTitle = Title.Substring(0, 60) + "…";
+                return "Bonjour, votre annonce « " + shortTitle + " » est-elle toujours disponible ?";
+            }
+        }
     }
 }

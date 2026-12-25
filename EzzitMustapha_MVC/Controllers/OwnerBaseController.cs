@@ -19,8 +19,15 @@ namespace EzzitMustapha_MVC.Controllers
             _myDb = myDb;
         }
 
-        protected int? CurrentUserId =>
-            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+        protected int? CurrentUserId
+        {
+            get
+            {
+                int id;
+                if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out id)) return id;
+                return null;
+            }
+        }
 
         protected User? GetCurrentUser()
         {

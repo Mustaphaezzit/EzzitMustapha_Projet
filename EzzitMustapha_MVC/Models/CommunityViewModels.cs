@@ -15,15 +15,17 @@ namespace EzzitMustapha_MVC.Models
             PostCategory.Tips, PostCategory.Traffic, PostCategory.Help, PostCategory.News, PostCategory.Other
         };
 
-        public static (string Label, string Icon) Category(PostCategory category) => category switch
+        public static (string Label, string Icon) Category(PostCategory category)
         {
-            PostCategory.Tips => ("Conseils", "lightbulb"),
-            PostCategory.Traffic => ("Circulation", "traffic-cone"),
-            PostCategory.Help => ("Entraide", "life-buoy"),
-            PostCategory.News => ("Actualités", "newspaper"),
-            PostCategory.Other => ("Autre", "message-square"),
-            _ => ("Autre", "message-square")
-        };
+            switch (category)
+            {
+                case PostCategory.Tips: return ("Conseils", "lightbulb");
+                case PostCategory.Traffic: return ("Circulation", "traffic-cone");
+                case PostCategory.Help: return ("Entraide", "life-buoy");
+                case PostCategory.News: return ("Actualités", "newspaper");
+                default: return ("Autre", "message-square");
+            }
+        }
 
         // « il y a 5 min », « hier », sinon la date
         public static string Ago(DateTime utc)

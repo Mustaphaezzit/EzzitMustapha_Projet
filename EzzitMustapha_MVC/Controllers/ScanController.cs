@@ -28,19 +28,17 @@ namespace EzzitMustapha_MVC.Controllers
         private readonly ScanProtectionService _protection;
         private readonly AlertNotificationService _alertNotifications;
         private readonly AlertRewriteService _rewrite;
-        private readonly ILogger<ScanController> _logger;
         private readonly StaffNotificationService _staff;
 
         public ScanController(MyDbContext myDb, ScanProtectionService protection,
                               AlertNotificationService alertNotifications, AlertRewriteService rewrite,
-                              StaffNotificationService staff, ILogger<ScanController> logger)
+                              StaffNotificationService staff)
         {
             _staff = staff;
             _myDb = myDb;
             _protection = protection;
             _alertNotifications = alertNotifications;
             _rewrite = rewrite;
-            _logger = logger;
         }
 
         // ==================== PAGE DE SCAN ====================
@@ -72,14 +70,17 @@ namespace EzzitMustapha_MVC.Controllers
                 return RedirectToAction("Sent");
 
             // 2. Valeurs autorisées seulement
+            string? error = null;
             if (vm.Category == null || !AllowedCategories.Contains(vm.Category.Value))
-                ModelState.AddModelError(nameof(vm.Category), "Choisissez le type de problème.");
+                error = "Choisissez le type de problème.";
+            else if (vm.Urgency == null || !Enum.IsDefined(vm.Urgency.Value))
+                error = "Choisissez l'urgence.";
 
-            if (vm.Urgency == null || !Enum.IsDefined(vm.Urgency.Value))
-                ModelState.AddModelError(nameof(vm.Urgency), "Choisissez l'urgence.");
-
-            if (!ModelState.IsValid)
+            if (error != null || !ModelState.IsValid)
+            {
+                ViewBag.Error = error;
                 return View("Index", BuildViewModel(qr, vm));
+            }
 
             // 3. Session anonyme du scanner (IP et navigateur hachés avec un sel secret)
             var ipHash = _protection.Hash(HttpContext.Connection.RemoteIpAddress?.ToString());
@@ -115,7 +116,7 @@ namespace EzzitMustapha_MVC.Controllers
             var message = AlertMessageSanitizer.Clean(vm.Message, out _);
 
             // 6 bis. Reformulation polie par l'IA (texte nettoyé + catégorie seulement). Jamais bloquant :
-            // en cas d'erreur, le texte nettoyé est gardé. Contenu toxique => alerte livrée, mais signalée à la modération.
+            // en cas d'erreur, le texte nettoyé est gardé. Contenu toxique → alerte livrée, mais signalée à la modération.
             var rewrite = _rewrite.Rewrite(message, vm.Category!.Value);
 
             var alert = new VehicleAlert
@@ -179,7 +180,6 @@ namespace EzzitMustapha_MVC.Controllers
             }
 
             _protection.RegisterAlert(ipHash, session.Id, qr.VehicleId);
-            _logger.LogInformation("Alerte créée pour le véhicule {VehicleId}", qr.VehicleId);
 
             // 7. Prévenir le propriétaire (cloche, + e-mail si urgent). Ne fait jamais échouer l'alerte.
             _alertNotifications.NotifyNewAlert(alert.Id, $"{Request.Scheme}://{Request.Host}");
@@ -202,7 +202,7 @@ namespace EzzitMustapha_MVC.Controllers
 
         // ==================== OUTILS ====================
 
-        // QR actif + véhicule validé, non supprimé, alertes activées. Sinon null (=> réponse neutre).
+        // QR actif + véhicule validé, non supprimé, alertes activées. Sinon null (→ réponse neutre).
         private VehicleQrCode? FindUsableQr(string? token)
         {
             if (string.IsNullOrWhiteSpace(token) || token.Length > 64) return null;
@@ -212,6 +212,7 @@ namespace EzzitMustapha_MVC.Controllers
                 && q.IsActive
                 && !q.IsDeleted
                 && !q.Vehicle.IsDeleted
+                && !q.Vehicle.Owner.IsDeleted   // compte mis à la corbeille par l'équipe : même réponse neutre
                 && q.Vehicle.VerificationStatus == VerificationStatus.Verified
                 && q.Vehicle.IsAlertsEnabled);
         }
@@ -227,7 +228,10 @@ namespace EzzitMustapha_MVC.Controllers
         }
 
         // Même vue, même code HTTP, même texte pour TOUS les cas invalides
-        private IActionResult Inactive() => View("Inactive");
+        private IActionResult Inactive()
+        {
+            return View("Inactive");
+        }
 
         private ScanViewModel BuildViewModel(VehicleQrCode qr, ScanViewModel vm)
         {

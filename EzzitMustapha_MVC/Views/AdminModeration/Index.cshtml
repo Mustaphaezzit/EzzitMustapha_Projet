@@ -58,14 +58,14 @@
             {
                 var status = ReportDisplay.Status(r.Status);
                 var category = r.Category.HasValue ? AlertDisplay.Category(r.Category.Value) : ("Alerte", "bell");
-                var target = r.TargetType switch
+                var target = (Label: "Alerte", Icon: "bell");
+                switch (r.TargetType)
                 {
-                    ReportTargetType.Message => (Label: "Conversation", Icon: "messages-square"),
-                    ReportTargetType.Post => (Label: "Publication", Icon: "file-text"),
-                    ReportTargetType.Comment => (Label: "Commentaire", Icon: "message-square"),
-                    ReportTargetType.Listing => (Label: "Annonce", Icon: "store"),
-                    _ => (Label: "Alerte", Icon: "bell")
-                };
+                    case ReportTargetType.Message: target = (Label: "Conversation", Icon: "messages-square"); break;
+                    case ReportTargetType.Post: target = (Label: "Publication", Icon: "file-text"); break;
+                    case ReportTargetType.Comment: target = (Label: "Commentaire", Icon: "message-square"); break;
+                    case ReportTargetType.Listing: target = (Label: "Annonce", Icon: "store"); break;
+                }
                 var rowIcon = r.ListingTitle != null ? "store" : r.IsForum ? "users" : category.Item2;
                 <li>
                     <a asp-action="Review" asp-route-id="@r.Id"

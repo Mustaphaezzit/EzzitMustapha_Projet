@@ -20,9 +20,6 @@ namespace EzzitMustapha_MVC.Controllers
             _conversations = conversations;
         }
 
-        private IQueryable<Notification> MyNotifications(int userId) =>
-            _myDb.Notifications.Where(n => n.UserId == userId && !n.IsDeleted);
-
         // ==================== LISTE ====================
 
         [HttpGet]
@@ -31,14 +28,18 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var all = MyNotifications(user.Id);
-            var query = unread ? all.Where(n => !n.IsRead) : all;
+            // Toujours : notifications de l'utilisateur connecté, non supprimées. unread = onglet « Non lues ».
+            int allCount = _myDb.Notifications.Count(n => n.UserId == user.Id && !n.IsDeleted);
+            int unreadCount = _myDb.Notifications.Count(n => n.UserId == user.Id && !n.IsDeleted && !n.IsRead);
+            int totalCount = unread ? unreadCount : allCount;
 
-            int totalCount = query.Count();
-            int totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
-            page = Math.Clamp(page, 1, totalPages);
+            int totalPages = (int)Math.Ceiling(totalCount / (double)PageSize);
+            if (totalPages < 1) totalPages = 1;
+            if (page < 1) page = 1;
+            if (page > totalPages) page = totalPages;
 
-            var items = query
+            var items = _myDb.Notifications
+                .Where(n => n.UserId == user.Id && !n.IsDeleted && (!unread || !n.IsRead))
                 .OrderByDescending(n => n.CreatedAt)
                 .Skip((page - 1) * PageSize)
                 .Take(PageSize)
@@ -67,8 +68,8 @@ namespace EzzitMustapha_MVC.Controllers
                 Page = page,
                 TotalPages = totalPages,
                 TotalCount = totalCount,
-                AllCount = all.Count(),
-                UnreadCount = all.Count(n => !n.IsRead),
+                AllCount = allCount,
+                UnreadCount = unreadCount,
                 Items = items
             });
         }
@@ -82,7 +83,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var notification = MyNotifications(user.Id).FirstOrDefault(n => n.Id == id);
+            var notification = _myDb.Notifications.FirstOrDefault(n => n.Id == id && n.UserId == user.Id && !n.IsDeleted);
             if (notification is null) return NotFound();
 
             notification.MarkAsRead();
@@ -122,7 +123,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var notification = MyNotifications(user.Id).FirstOrDefault(n => n.Id == id);
+            var notification = _myDb.Notifications.FirstOrDefault(n => n.Id == id && n.UserId == user.Id && !n.IsDeleted);
             if (notification is null) return NotFound();
 
             notification.MarkAsRead();
@@ -138,7 +139,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var unreadList = MyNotifications(user.Id).Where(n => !n.IsRead).ToList();
+            var unreadList = _myDb.Notifications.Where(n => n.UserId == user.Id && !n.IsDeleted && !n.IsRead).ToList();
             foreach (var n in unreadList) n.MarkAsRead();
             _myDb.SaveChanges();
 
@@ -155,7 +156,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var notification = MyNotifications(user.Id).FirstOrDefault(n => n.Id == id);
+            var notification = _myDb.Notifications.FirstOrDefault(n => n.Id == id && n.UserId == user.Id && !n.IsDeleted);
             if (notification is null) return NotFound();
 
             notification.SoftDelete();
@@ -177,7 +178,7 @@ namespace EzzitMustapha_MVC.Controllers
 
             return Json(new
             {
-                count = MyNotifications(user.Id).Count(n => !n.IsRead),
+                count = _myDb.Notifications.Count(n => n.UserId == user.Id && !n.IsDeleted && !n.IsRead),
                 messages = _conversations.UnreadCount(user.Id)
             });
         }

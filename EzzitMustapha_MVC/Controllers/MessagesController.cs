@@ -33,30 +33,39 @@ namespace EzzitMustapha_MVC.Controllers
             int me = user.Id;
             var now = DateTime.UtcNow;
 
-            // Une conversation sans aucun message n'est listée que pour le scanner (pour le propriétaire ce n'est qu'une alerte,
-            // et une conversation d'annonce n'existe vraiment qu'à partir du premier message)
-            var all = _conversations.ForParticipant(me)
-                .Where(c => c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible)
-                            || (c.Alert != null && c.Alert.Vehicle.OwnerId != me));
+            if (filter != "unread" && filter != "open") filter = "all";
+            bool onlyUnread = filter == "unread";
+            bool onlyOpen = filter == "open";
 
-            var unreadMessages = _conversations.UnreadMessagesFor(me);
-            var unread = all.Where(c => unreadMessages.Any(m => m.ConversationId == c.Id));
+            int allCount = CountInbox(me, now, false, false);
+            int unreadCount = CountInbox(me, now, true, false);
+            int openCount = CountInbox(me, now, false, true);
+            int totalCount = CountInbox(me, now, onlyUnread, onlyOpen);
 
-            var open = all.Where(c => !c.IsClosed && (c.ExpiresAt == null || c.ExpiresAt > now)
-                && (c.ListingId != null
-                    ? c.Listing!.ModerationStatus != ModerationStatus.Hidden && c.Listing.ModerationStatus != ModerationStatus.Removed
-                    : c.Alert!.Status != AlertStatus.Spam && c.Alert.Status != AlertStatus.Blocked));
+            int totalPages = (int)Math.Ceiling(totalCount / (double)PageSize);
+            if (totalPages < 1) totalPages = 1;
+            if (page < 1) page = 1;
+            if (page > totalPages) page = totalPages;
 
-            var query = all;
-            if (filter == "unread") query = unread;
-            else if (filter == "open") query = open;
-            else filter = "all";
-
-            int totalCount = query.Count();
-            int totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
-            page = Math.Clamp(page, 1, totalPages);
-
-            var rows = query
+            // Même condition que CountInbox (voir ses commentaires)
+            var rows = _myDb.Conversations
+                .Where(c => !c.IsDeleted
+                    && c.Participants.Any(p => p.UserId == me)
+                    && ((c.Alert != null
+                         && !c.Alert.IsDeleted
+                         && (c.Alert.ModerationStatus == ModerationStatus.Visible || c.Alert.ModerationStatus == ModerationStatus.Flagged)
+                         && !c.Alert.Vehicle.IsDeleted)
+                        || (c.Listing != null && !c.Listing.IsDeleted))
+                    && (c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible)
+                        || (c.Alert != null && c.Alert.Vehicle.OwnerId != me))
+                    && (!onlyUnread
+                        || c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible && m.SenderUserId != me
+                                               && c.Participants.Any(p => p.UserId == me && m.Id > (p.LastReadMessageId ?? 0))))
+                    && (!onlyOpen
+                        || (!c.IsClosed && (c.ExpiresAt == null || c.ExpiresAt > now)
+                            && (c.ListingId != null
+                                ? c.Listing!.ModerationStatus != ModerationStatus.Hidden && c.Listing.ModerationStatus != ModerationStatus.Removed
+                                : c.Alert!.Status != AlertStatus.Spam && c.Alert.Status != AlertStatus.Blocked))))
                 .OrderByDescending(c => c.LastMessageAt ?? c.CreatedAt)
                 .Skip((page - 1) * PageSize)
                 .Take(PageSize)
@@ -143,11 +152,38 @@ namespace EzzitMustapha_MVC.Controllers
                 Page = page,
                 TotalPages = totalPages,
                 TotalCount = totalCount,
-                AllCount = all.Count(),
-                UnreadCount = unread.Count(),
-                OpenCount = open.Count(),
+                AllCount = allCount,
+                UnreadCount = unreadCount,
+                OpenCount = openCount,
                 Items = items
             });
+        }
+
+        // Nombre de conversations de la boîte de réception (onlyUnread : avec message non lu ; onlyOpen : où l'on peut encore écrire)
+        private int CountInbox(int me, DateTime now, bool onlyUnread, bool onlyOpen)
+        {
+            return _myDb.Conversations.Count(c => !c.IsDeleted
+                // J'y participe, et l'alerte est encore visible ou l'annonce n'est pas supprimée
+                && c.Participants.Any(p => p.UserId == me)
+                && ((c.Alert != null
+                     && !c.Alert.IsDeleted
+                     && (c.Alert.ModerationStatus == ModerationStatus.Visible || c.Alert.ModerationStatus == ModerationStatus.Flagged)
+                     && !c.Alert.Vehicle.IsDeleted)
+                    || (c.Listing != null && !c.Listing.IsDeleted))
+                // Une conversation sans aucun message n'est listée que pour le scanner (pour le propriétaire ce n'est qu'une alerte,
+                // et une conversation d'annonce n'existe vraiment qu'à partir du premier message)
+                && (c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible)
+                    || (c.Alert != null && c.Alert.Vehicle.OwnerId != me))
+                // Non lue : un message visible reçu, plus récent que mon dernier message lu
+                && (!onlyUnread
+                    || c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible && m.SenderUserId != me
+                                           && c.Participants.Any(p => p.UserId == me && m.Id > (p.LastReadMessageId ?? 0))))
+                // Ouverte : non fermée, non expirée, annonce non retirée / alerte non classée abus
+                && (!onlyOpen
+                    || (!c.IsClosed && (c.ExpiresAt == null || c.ExpiresAt > now)
+                        && (c.ListingId != null
+                            ? c.Listing!.ModerationStatus != ModerationStatus.Hidden && c.Listing.ModerationStatus != ModerationStatus.Removed
+                            : c.Alert!.Status != AlertStatus.Spam && c.Alert.Status != AlertStatus.Blocked))));
         }
 
         // ==================== UNE CONVERSATION ====================
@@ -158,7 +194,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var conversation = _conversations.ForParticipant(user.Id).FirstOrDefault(c => c.Id == id);
+            var conversation = _conversations.FindForParticipant(id, user.Id);
             if (conversation is null) return NotFound();
 
             if (conversation.ListingId != null) return ListingConversation(conversation, user.Id);
@@ -247,7 +283,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var conversation = _conversations.ForParticipant(user.Id).FirstOrDefault(c => c.Id == id);
+            var conversation = _conversations.FindForParticipant(id, user.Id);
             if (conversation is null) return NotFound();
 
             if (!_conversations.IsOpenNow(conversation))
@@ -272,7 +308,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var conversation = _conversations.ForParticipant(user.Id).FirstOrDefault(c => c.Id == id);
+            var conversation = _conversations.FindForParticipant(id, user.Id);
             if (conversation is null) return NotFound();
 
             if (!conversation.IsClosed)
@@ -292,7 +328,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
 
-            var conversation = _conversations.ForParticipant(user.Id).FirstOrDefault(c => c.Id == id);
+            var conversation = _conversations.FindForParticipant(id, user.Id);
             if (conversation is null) return NotFound();
 
             var error = _conversations.Report(conversation, user.Id, reason, details);
@@ -313,7 +349,7 @@ namespace EzzitMustapha_MVC.Controllers
             var user = GetCurrentUser();
             if (user is null) return Unauthorized();
 
-            var conversation = _conversations.ForParticipant(user.Id).FirstOrDefault(c => c.Id == id);
+            var conversation = _conversations.FindForParticipant(id, user.Id);
             if (conversation is null) return NotFound();
 
             var messages = _conversations.LoadMessages(conversation.Id, user.Id, after);
