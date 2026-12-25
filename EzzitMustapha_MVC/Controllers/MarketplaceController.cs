@@ -20,10 +20,12 @@ namespace EzzitMustapha_MVC.Controllers
 
         private readonly ConversationService _conversations;
         private readonly ILogger<MarketplaceController> _logger;
+        private readonly StaffNotificationService _staff;
 
-        public MarketplaceController(MyDbContext myDb, ConversationService conversations, ILogger<MarketplaceController> logger) : base(myDb)
+        public MarketplaceController(MyDbContext myDb, ConversationService conversations, StaffNotificationService staff, ILogger<MarketplaceController> logger) : base(myDb)
         {
             _conversations = conversations;
+            _staff = staff;
             _logger = logger;
         }
 
@@ -484,6 +486,7 @@ namespace EzzitMustapha_MVC.Controllers
                 Status = ReportStatus.Open
             });
             _myDb.SaveChanges();
+            _staff.NewReport("annonce");
 
             _logger.LogInformation("Annonce {ListingId} signalée par l'utilisateur {UserId}", id, user.Id);
             TempData["Success"] = "Merci. Notre équipe de modération va examiner cette annonce.";

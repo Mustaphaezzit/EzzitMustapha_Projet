@@ -38,4 +38,6 @@ public static class NotificationReference
     public const string Vehicle = "Vehicle";
     public const string Conversation = "Conversation";
     public const string Post = "Post";
+    public const string AdminVehicle = "AdminVehicle";   // équipe : carte grise à valider (ReferenceId = véhicule)
+    public const string AdminReports = "AdminReports";   // équipe : file des signalements (sans ReferenceId)
 }

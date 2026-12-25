@@ -25,10 +25,12 @@ namespace EzzitMustapha_MVC.Controllers
 
         private readonly NotificationPushService _push;
         private readonly ILogger<CommunityController> _logger;
+        private readonly StaffNotificationService _staff;
 
-        public CommunityController(MyDbContext myDb, NotificationPushService push, ILogger<CommunityController> logger) : base(myDb)
+        public CommunityController(MyDbContext myDb, NotificationPushService push, StaffNotificationService staff, ILogger<CommunityController> logger) : base(myDb)
         {
             _push = push;
+            _staff = staff;
             _logger = logger;
         }
 
@@ -533,6 +535,8 @@ namespace EzzitMustapha_MVC.Controllers
                 Status = ReportStatus.Open
             });
             _myDb.SaveChanges();
+            if (targetType == ReportTargetType.Post) _staff.NewReport("publication du forum");
+            else _staff.NewReport("commentaire du forum");
 
             _logger.LogInformation("Signalement forum ({TargetType} {TargetId}) par l'utilisateur {UserId}", targetType, targetId, userId);
             TempData["Success"] = "Merci. Notre équipe de modération va examiner ce contenu.";

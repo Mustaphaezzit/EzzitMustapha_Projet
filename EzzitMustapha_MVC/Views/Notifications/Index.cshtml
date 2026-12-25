@@ -1,6 +1,8 @@
 @model EzzitMustapha_MVC.Models.NotificationListViewModel
 @{
-    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    // Équipe venue de l'espace admin (cookie posé par _LayoutAdmin) : même page dans le layout admin
+    bool adminSpace = Context.Request.Cookies["nbehni_space"] == "admin" && (User.IsInRole("Admin") || User.IsInRole("Moderator"));
+    Layout = adminSpace ? "~/Views/Shared/_LayoutAdmin.cshtml" : "~/Views/Shared/_LayoutOwner.cshtml";
     ViewData["Title"] = "Notifications";
     ViewData["ActiveNav"] = "notifications";
 

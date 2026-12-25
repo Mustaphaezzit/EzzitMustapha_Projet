@@ -20,11 +20,13 @@ namespace EzzitMustapha_MVC.Services
         private readonly MyDbContext _myDb;
         private readonly NotificationPushService _push;
         private readonly ILogger<ConversationService> _logger;
+        private readonly StaffNotificationService _staff;
 
-        public ConversationService(MyDbContext myDb, NotificationPushService push, ILogger<ConversationService> logger)
+        public ConversationService(MyDbContext myDb, NotificationPushService push, StaffNotificationService staff, ILogger<ConversationService> logger)
         {
             _myDb = myDb;
             _push = push;
+            _staff = staff;
             _logger = logger;
         }
 
@@ -273,6 +275,7 @@ namespace EzzitMustapha_MVC.Services
             c.IsClosed = true;
             c.UpdatedAt = DateTime.UtcNow;
             _myDb.SaveChanges();
+            _staff.NewReport("conversation");
 
             _logger.LogInformation("Conversation {ConversationId} signalée", c.Id);
             return null;

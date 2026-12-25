@@ -1,7 +1,20 @@
-﻿@using EzzitMustapha_MVC.Entities.Enums
+﻿@using System.Security.Claims
+@using EzzitMustapha_MVC.Entities.Enums
 @inject EzzitMustapha_MVC.Data.MyDbContext LayoutDb
+@inject EzzitMustapha_MVC.Services.ConversationService LayoutConversations
 @{
     var activeNav = ViewData["ActiveNav"] as string ?? "";
+
+    // Cloche et Messages en haut à droite (mêmes compteurs que l'espace propriétaire)
+    int unreadNotificationCount = 0;
+    int unreadMessageCount = 0;
+    if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var layoutUserId))
+    {
+        unreadNotificationCount = LayoutDb.Notifications.Count(n => n.UserId == layoutUserId && !n.IsDeleted && !n.IsRead);
+        unreadMessageCount = LayoutConversations.UnreadCount(layoutUserId);
+    }
+    bool bellActive = activeNav == "notifications";
+    bool messagesActive = activeNav == "messages";
 
     // Badge du menu « Modération » : signalements qui attendent une décision
     int openReportCount = LayoutDb.Reports.Count(r => !r.IsDeleted && r.Status == ReportStatus.Open);
@@ -185,9 +198,32 @@
                 </span>
             </div>
 
-            <!-- Droite : Profil utilisateur + Déconnexion (ne rétrécit jamais) -->
+            <!-- Droite : Messages + Cloche + Profil utilisateur + Déconnexion (ne rétrécit jamais) -->
             <div class="flex items-center gap-1 sm:gap-3 shrink-0">
-                <div class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200/80">
+                <a asp-controller="Messages" asp-action="Index" id="messagesIcon"
+                   aria-current="@(messagesActive ? "page" : null)"
+                   aria-label="Messages@(unreadMessageCount > 0 ? $" : {unreadMessageCount} non lu(s)" : "")"
+                   title="Messages"
+                   class="relative p-2 rounded-xl border transition @(messagesActive ? "bg-[#0a0a0a] text-white border-[#0a0a0a]" : "text-neutral-600 border-transparent hover:text-[#0a0a0a] hover:bg-neutral-100")">
+                    <i data-lucide="message-circle" class="w-5 h-5"></i>
+                    <span id="messagesBadge"
+                          class="absolute -top-1 -end-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#d92d20] text-white text-[10px] font-semibold inline-flex items-center justify-center ring-2 ring-white @(unreadMessageCount > 0 ? "" : "hidden")"
+                          aria-hidden="true">@(unreadMessageCount > 99 ? "99+" : unreadMessageCount.ToString())</span>
+                </a>
+
+                <a asp-controller="Notifications" asp-action="Index" id="notificationBell"
+                   data-count-url="@Url.Action("UnreadCount", "Notifications")" data-hub-url="@Url.Content("~/hubs/notifications")"
+                   aria-current="@(bellActive ? "page" : null)"
+                   aria-label="Notifications@(unreadNotificationCount > 0 ? $" : {unreadNotificationCount} non lue(s)" : "")"
+                   title="Notifications"
+                   class="relative p-2 rounded-xl border transition @(bellActive ? "bg-[#0a0a0a] text-white border-[#0a0a0a]" : "text-neutral-600 border-transparent hover:text-[#0a0a0a] hover:bg-neutral-100")">
+                    <i data-lucide="bell" class="w-5 h-5"></i>
+                    <span id="notificationBadge"
+                          class="absolute -top-1 -end-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#d92d20] text-white text-[10px] font-semibold inline-flex items-center justify-center ring-2 ring-white @(unreadNotificationCount > 0 ? "" : "hidden")"
+                          data-count="@unreadNotificationCount" aria-hidden="true">@(unreadNotificationCount > 99 ? "99+" : unreadNotificationCount.ToString())</span>
+                </a>
+
+                <div class="hidden sm:flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200/80">
                     <span class="w-7 h-7 rounded-full bg-[#0a0a0a] text-white text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">
                         @initial
                     </span>
@@ -257,6 +293,11 @@
     </script>
 
     <partial name="_ToastContainer" />
+
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <!-- Retenir l'espace d'où l'on vient : Notifications et Messages s'affichent alors dans le layout admin -->
+    <script>document.cookie = 'nbehni_space=admin; path=/; SameSite=Lax';</script>
+    <script src="~/js/realtime.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
     <script src="~/js/nb-select.js" defer asp-append-version="true"></script>
 </body>

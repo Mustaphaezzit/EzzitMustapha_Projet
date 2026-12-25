@@ -50,10 +50,13 @@ namespace EzzitMustapha_MVC.Controllers
                     Body = n.Body,
                     IsRead = n.IsRead,
                     SentByEmail = n.Channel == NotificationChannel.Email,
-                    HasTarget = n.ReferenceId != null
-                                && (n.ReferenceType == NotificationReference.Alert
-                                    || n.ReferenceType == NotificationReference.Vehicle
-                                    || n.ReferenceType == NotificationReference.Conversation),
+                    HasTarget = n.ReferenceType == NotificationReference.AdminReports
+                                || (n.ReferenceId != null
+                                    && (n.ReferenceType == NotificationReference.Alert
+                                        || n.ReferenceType == NotificationReference.Vehicle
+                                        || n.ReferenceType == NotificationReference.Conversation
+                                        || n.ReferenceType == NotificationReference.Post
+                                        || n.ReferenceType == NotificationReference.AdminVehicle)),
                     CreatedAt = n.CreatedAt
                 })
                 .ToList();
@@ -85,8 +88,15 @@ namespace EzzitMustapha_MVC.Controllers
             notification.MarkAsRead();
             _myDb.SaveChanges();
 
+            // Notifications de l'équipe : l'accès à la page admin reste contrôlé par [Authorize] sur son contrôleur
+            if (notification.ReferenceType == NotificationReference.AdminReports)
+                return RedirectToAction("Index", "AdminModeration");
+
             int? targetId = notification.ReferenceId;
             if (targetId == null) return RedirectToAction(nameof(Index));
+
+            if (notification.ReferenceType == NotificationReference.AdminVehicle)
+                return RedirectToAction("Review", "AdminVehicles", new { id = targetId });
 
             if (notification.ReferenceType == NotificationReference.Alert)
                 return RedirectToAction("Details", "Alerts", new { id = targetId });

@@ -13,10 +13,12 @@ namespace EzzitMustapha_MVC.Controllers
         private const int MaxVehiclesPerUser = 5;
         private readonly DocumentStorage _documents;
         private readonly ILogger<VehiclesController> _logger;
+        private readonly StaffNotificationService _staff;
 
-        public VehiclesController(MyDbContext myDb, DocumentStorage documents, ILogger<VehiclesController> logger) : base(myDb)
+        public VehiclesController(MyDbContext myDb, DocumentStorage documents, StaffNotificationService staff, ILogger<VehiclesController> logger) : base(myDb)
         {
             _documents = documents;
+            _staff = staff;
             _logger = logger;
         }
 
@@ -192,6 +194,7 @@ namespace EzzitMustapha_MVC.Controllers
 
                 _myDb.Vehicles.Add(vehicle);
                 _myDb.SaveChanges();
+                _staff.VehicleToReview(vehicle.Id);
 
                 this.ToastSuccess("Véhicule ajouté. Votre carte grise est en cours de vérification : vous serez prévenu par e-mail dès la décision.");
                 return RedirectToAction("Details", new { id = vehicle.Id });
@@ -500,6 +503,7 @@ namespace EzzitMustapha_MVC.Controllers
                 AddAudit(user.Id, "VehicleResubmitted", vehicle.Id);
 
                 _myDb.SaveChanges();
+                _staff.VehicleToReview(vehicle.Id);
 
                 this.ToastSuccess("Nouveau document envoyé. Votre véhicule est de nouveau en cours de vérification.");
                 return RedirectToAction("Details", new { id = vehicle.Id });

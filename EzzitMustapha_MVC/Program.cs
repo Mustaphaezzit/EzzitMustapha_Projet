@@ -105,6 +105,7 @@ builder.Services.AddScoped<EzzitMustapha_MVC.Services.AlertNotificationService>(
 builder.Services.AddSignalR();
 builder.Services.AddScoped<EzzitMustapha_MVC.Services.NotificationPushService>();
 builder.Services.AddScoped<EzzitMustapha_MVC.Services.ConversationService>();
+builder.Services.AddScoped<EzzitMustapha_MVC.Services.StaffNotificationService>();   // notifications de l'équipe
 
 // Reformulation des alertes par l'IA (OpenRouter:ApiKey et OpenRouter:Model dans appsettings.json).
 // Délai court : au-delà, l'alerte part avec le texte nettoyé (elle n'est jamais bloquée par l'IA).

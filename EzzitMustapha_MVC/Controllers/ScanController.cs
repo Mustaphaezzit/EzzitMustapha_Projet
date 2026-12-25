@@ -29,11 +29,13 @@ namespace EzzitMustapha_MVC.Controllers
         private readonly AlertNotificationService _alertNotifications;
         private readonly AlertRewriteService _rewrite;
         private readonly ILogger<ScanController> _logger;
+        private readonly StaffNotificationService _staff;
 
         public ScanController(MyDbContext myDb, ScanProtectionService protection,
                               AlertNotificationService alertNotifications, AlertRewriteService rewrite,
-                              ILogger<ScanController> logger)
+                              StaffNotificationService staff, ILogger<ScanController> logger)
         {
+            _staff = staff;
             _myDb = myDb;
             _protection = protection;
             _alertNotifications = alertNotifications;
@@ -173,6 +175,7 @@ namespace EzzitMustapha_MVC.Controllers
                     Status = ReportStatus.Open
                 });
                 _myDb.SaveChanges();
+                _staff.NewReport("alerte jugée inappropriée par l'IA");
             }
 
             _protection.RegisterAlert(ipHash, session.Id, qr.VehicleId);

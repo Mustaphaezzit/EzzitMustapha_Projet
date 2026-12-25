@@ -19,10 +19,12 @@ namespace EzzitMustapha_MVC.Controllers
         private static readonly AlertStatus[] Unprocessed = { AlertStatus.New, AlertStatus.Seen, AlertStatus.Acknowledged };
 
         private readonly ConversationService _conversations;
+        private readonly StaffNotificationService _staff;
 
-        public AlertsController(MyDbContext myDb, ConversationService conversations) : base(myDb)
+        public AlertsController(MyDbContext myDb, ConversationService conversations, StaffNotificationService staff) : base(myDb)
         {
             _conversations = conversations;
+            _staff = staff;
         }
 
         // Alertes visibles du propriétaire (véhicule non supprimé, alerte non masquée par la modération).
@@ -277,6 +279,7 @@ namespace EzzitMustapha_MVC.Controllers
             });
 
             _myDb.SaveChanges();
+            _staff.NewReport("alerte");
 
             this.ToastSuccess("Merci, l'alerte a été signalée. Notre équipe va l'examiner ; les abus répétés sont bloqués automatiquement.");
             return RedirectToAction("Index");
