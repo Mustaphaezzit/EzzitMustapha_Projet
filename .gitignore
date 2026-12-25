@@ -94,3 +94,6 @@ appsettings.*.json
 CLAUDE.md
 .claude/
 docs/*
+
+# Modèle de configuration sans secrets : doit être dans le dépôt
+!**/appsettings.example.json
