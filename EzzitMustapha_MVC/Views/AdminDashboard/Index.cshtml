@@ -53,6 +53,53 @@
         </div>
     </section>
 
+    <!-- ==================== 7 DERNIERS JOURS (ADMIN + MODÉRATEUR) ==================== -->
+    <section aria-labelledby="weekTitle">
+        <h2 id="weekTitle" class="text-sm font-semibold text-neutral-500 uppercase tracking-wide mb-3">7 derniers jours</h2>
+        <dl class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="bg-white border border-neutral-200 rounded-2xl p-4">
+                <dt class="text-xs text-neutral-500 flex items-center gap-1.5"><i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>Alertes envoyées</dt>
+                <dd class="text-xl font-semibold text-[#0a0a0a] mt-1">@Model.AlertsThisWeek</dd>
+            </div>
+            <div class="bg-white border border-neutral-200 rounded-2xl p-4">
+                <dt class="text-xs text-neutral-500 flex items-center gap-1.5"><i data-lucide="messages-square" class="w-3.5 h-3.5"></i>Conversations</dt>
+                <dd class="text-xl font-semibold text-[#0a0a0a] mt-1">@Model.ConversationsThisWeek</dd>
+            </div>
+            <div class="bg-white border border-neutral-200 rounded-2xl p-4">
+                <dt class="text-xs text-neutral-500 flex items-center gap-1.5"><i data-lucide="file-text" class="w-3.5 h-3.5"></i>Publications</dt>
+                <dd class="text-xl font-semibold text-[#0a0a0a] mt-1">@Model.PostsThisWeek</dd>
+            </div>
+            <div class="bg-white border border-neutral-200 rounded-2xl p-4">
+                <dt class="text-xs text-neutral-500 flex items-center gap-1.5"><i data-lucide="store" class="w-3.5 h-3.5"></i>Annonces</dt>
+                <dd class="text-xl font-semibold text-[#0a0a0a] mt-1">@Model.ListingsThisWeek</dd>
+            </div>
+            <div class="bg-white border border-neutral-200 rounded-2xl p-4">
+                <dt class="text-xs text-neutral-500 flex items-center gap-1.5"><i data-lucide="flag" class="w-3.5 h-3.5"></i>Signalements</dt>
+                <dd class="text-xl font-semibold text-[#0a0a0a] mt-1">@Model.ReportsThisWeek</dd>
+            </div>
+            @if (Model.NewUsersThisWeek != null)
+            {
+                <div class="bg-white border border-neutral-200 rounded-2xl p-4">
+                    <dt class="text-xs text-neutral-500 flex items-center gap-1.5"><i data-lucide="user-plus" class="w-3.5 h-3.5"></i>Nouveaux comptes</dt>
+                    <dd class="text-xl font-semibold text-[#0a0a0a] mt-1">@Model.NewUsersThisWeek</dd>
+                </div>
+            }
+        </dl>
+    </section>
+
+    <!-- ==================== LISTE NOIRE (ADMIN + MODÉRATEUR) ==================== -->
+    <a asp-controller="AdminScanners" asp-action="Index"
+       class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 flex items-center gap-4 hover:shadow-sm hover:border-neutral-300 transition">
+        <span class="w-11 h-11 rounded-2xl bg-neutral-100 text-neutral-500 inline-flex items-center justify-center shrink-0">
+            <i data-lucide="scan-line" class="w-5 h-5"></i>
+        </span>
+        <span class="flex-1">
+            <span class="block font-semibold text-[#0a0a0a]">Liste noire des scanners</span>
+            <span class="block text-sm text-neutral-500">@Model.BannedScannerCount session(s) bloquée(s) en ce moment</span>
+        </span>
+        <i data-lucide="chevron-right" class="w-5 h-5 text-neutral-400"></i>
+    </a>
+
     <!-- ==================== MODÉRATION (ADMIN + MODÉRATEUR) ==================== -->
     <a asp-controller="AdminModeration" asp-action="Index"
        class="bg-white border @(Model.OpenReportCount > 0 ? "border-[#0a0a0a]" : "border-neutral-200") rounded-3xl p-5 sm:p-6 flex items-center gap-4 hover:shadow-sm transition">
@@ -141,8 +188,15 @@
                         <dd class="font-semibold text-[#0a0a0a]">@Model.BlockedUserCount</dd>
                     </div>
                 </dl>
+                <form asp-controller="AdminDashboard" asp-action="Purge" method="post" class="mt-4"
+                      data-confirm="Les données qui ont dépassé leur durée de conservation (notifications lues, textes d'alertes et de messages anciens, cartes grises refusées, empreintes de scanners inactifs) seront effacées. Cette action est inscrite au journal."
+                      data-confirm-title="Appliquer les durées de conservation ?" data-confirm-ok="Effacer" data-confirm-tone="danger">
+                    <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 hover:bg-neutral-100 inline-flex items-center justify-center gap-2 transition">
+                        <i data-lucide="eraser" class="w-4 h-4"></i>Appliquer les durées de conservation
+                    </button>
+                </form>
                 <a asp-controller="AdminUsers" asp-action="Index"
-                   class="mt-4 w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 hover:bg-neutral-100 inline-flex items-center justify-center gap-2 transition">
+                   class="mt-2 w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 hover:bg-neutral-100 inline-flex items-center justify-center gap-2 transition">
                     <i data-lucide="users" class="w-4 h-4"></i>Gérer les utilisateurs
                 </a>
             </section>

@@ -1,4 +1,5 @@
-﻿@{
+﻿@using EzzitMustapha_MVC.Services
+@{
     ViewData["Title"] = "Politique de confidentialité";
 }
 
@@ -119,8 +120,15 @@
                     Toutes les communications avec la plateforme sont chiffrées via <strong class="font-medium text-[#0a0a0a]">HTTPS/TLS</strong>. Les jetons de validation d'e-mail (valables 24 heures) et de réinitialisation de mot de passe (valables 1 heure) sont générés cryptographiquement et invalidés automatiquement après usage.
                 </p>
                 <p>
-                    Vos données de profil et vos QR Codes sont conservés tant que votre compte reste actif. Vous pouvez désactiver une vignette ou supprimer votre compte à tout moment depuis votre espace personnel.
+                    Vos données de profil et vos QR Codes sont conservés tant que votre compte reste actif. Au-delà, nous appliquons ces durées :
                 </p>
+                <ul class="space-y-2 pl-1 text-sm">
+                    <li class="flex items-start gap-2.5"><i data-lucide="clock" class="w-4 h-4 text-neutral-400 shrink-0 mt-0.5"></i><span>Notifications lues : effacées après <strong class="font-medium text-[#0a0a0a]">@RetentionPolicy.ReadNotificationsMonths mois</strong>.</span></li>
+                    <li class="flex items-start gap-2.5"><i data-lucide="clock" class="w-4 h-4 text-neutral-400 shrink-0 mt-0.5"></i><span>Texte et position approximative des alertes : effacés après <strong class="font-medium text-[#0a0a0a]">@RetentionPolicy.AlertTextMonths mois</strong>.</span></li>
+                    <li class="flex items-start gap-2.5"><i data-lucide="clock" class="w-4 h-4 text-neutral-400 shrink-0 mt-0.5"></i><span>Messages des conversations terminées : effacés après <strong class="font-medium text-[#0a0a0a]">@RetentionPolicy.MessageMonths mois</strong>.</span></li>
+                    <li class="flex items-start gap-2.5"><i data-lucide="clock" class="w-4 h-4 text-neutral-400 shrink-0 mt-0.5"></i><span>Carte grise refusée ou d'un véhicule supprimé : effacée après <strong class="font-medium text-[#0a0a0a]">@RetentionPolicy.RejectedDocumentDays jours</strong>.</span></li>
+                    <li class="flex items-start gap-2.5"><i data-lucide="clock" class="w-4 h-4 text-neutral-400 shrink-0 mt-0.5"></i><span>Empreinte technique d'un scanner inactif (jamais l'adresse IP elle-même) : effacée après <strong class="font-medium text-[#0a0a0a]">@RetentionPolicy.ScannerSessionMonths mois</strong>.</span></li>
+                </ul>
             </article>
 
             <!-- 5. Vos droits -->
