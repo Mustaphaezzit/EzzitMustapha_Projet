@@ -13,6 +13,9 @@ namespace EzzitMustapha_MVC.Models
         public const int BlockReasonMinLength = 5;
         public const int BlockReasonMaxLength = 300;
 
+        // Durées proposées pour un verrouillage par un admin (en jours)
+        public static readonly int[] LockDays = { 1, 7, 30 };
+
         // Téléphone d'un compte supprimé définitivement mais gardé anonyme : ni restauration ni modification
         public const string PurgedPhonePrefix = "supprime-";
 
@@ -146,6 +149,8 @@ namespace EzzitMustapha_MVC.Models
         public DateTime? BlockedAt { get; set; }
         public DateTime? LockoutEnd { get; set; }
         public bool IsLocked { get; set; }
+        public bool LockedByAdmin { get; set; }      // true : verrouillé par l'équipe (sinon : trop d'essais de mot de passe)
+        public string? LockReason { get; set; }
 
         public bool IsDeleted { get; set; }
         public DateTime? DeletedAt { get; set; }
@@ -156,6 +161,7 @@ namespace EzzitMustapha_MVC.Models
         public bool IsLastAdmin { get; set; }
         public bool CanEdit { get; set; }
         public bool CanBlock { get; set; }
+        public bool CanLock { get; set; }
         public bool CanChangeRole { get; set; }
         public bool CanDelete { get; set; }
 

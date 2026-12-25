@@ -126,6 +126,41 @@ namespace EzzitMustapha_MVC.Services
             EnvoyerEmail(toEmail, subject, body);
         }
 
+        // Changement d'état du compte décidé par l'équipe (désactivé, activé, verrouillé, déverrouillé).
+        // titre et texte : écrits par le contrôleur ; motif : facultatif (null = pas de cadre « Motif »).
+        public void EnvoyerEtatCompte(string toEmail, string fullName, string titre, string texte, string? motif, string lienConnexion)
+        {
+            var nom = WebUtility.HtmlEncode(fullName);
+
+            // Tout texte est encodé : le motif est écrit par un admin, il ne doit jamais devenir du HTML
+            var cadreMotif = "";
+            if (!string.IsNullOrEmpty(motif))
+            {
+                cadreMotif = $@"<div style='background:#fef3f2;border:1px solid #fecdca;color:#b42318;border-radius:12px;padding:14px;font-size:14px;line-height:1.5;'>
+                        <strong>Motif :</strong> {WebUtility.HtmlEncode(motif)}
+                     </div>";
+            }
+
+            var body = $@"
+                <div style='font-family:Poppins,Arial,sans-serif;max-width:520px;margin:auto;padding:28px;border:1px solid #e5e5e5;border-radius:16px;color:#0a0a0a;'>
+                    <div style='font-weight:700;font-size:20px;letter-spacing:1px;margin-bottom:20px;'>NBEHNI.</div>
+                    <h2 style='font-size:20px;margin:0 0 12px;'>{WebUtility.HtmlEncode(titre)}</h2>
+                    <p style='font-size:14px;color:#525252;line-height:1.6;'>Bonjour <strong>{nom}</strong>,</p>
+                    <p style='font-size:14px;color:#525252;line-height:1.6;'>{WebUtility.HtmlEncode(texte)}</p>
+                    {cadreMotif}
+                    <div style='margin:26px 0;text-align:center;'>
+                        <a href='{lienConnexion}' style='display:inline-block;background:#0a0a0a;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:12px;font-size:14px;font-weight:500;'>
+                            Aller sur Nbehni
+                        </a>
+                    </div>
+                    <p style='font-size:12px;color:#737373;line-height:1.5;'>
+                        Cet e-mail est envoyé automatiquement par Nbehni.
+                    </p>
+                </div>";
+
+            EnvoyerEmail(toEmail, "Nbehni — " + titre, body);
+        }
+
         // Nouvelle alerte urgente : texte neutre (catégorie, urgence, véhicule) + lien vers l'espace connecté.
         // Jamais le message du passant dans l'e-mail.
         public void EnvoyerNouvelleAlerte(string toEmail, string fullName, string vehicule, string categorie, string urgence, bool critique, string lienAlerte)

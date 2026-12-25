@@ -49,7 +49,7 @@
             }
             @if (Model.IsLocked)
             {
-                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 inline-flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i>Verrouillé</span>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 inline-flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i>@(Model.LockedByAdmin ? "Verrouillé par l'équipe" : "Verrouillé")</span>
             }
         </div>
     </div>
@@ -61,6 +61,17 @@
             @if (!string.IsNullOrEmpty(Model.BlockedReason))
             {
                 <p class="mt-1 whitespace-pre-line break-words">Motif : @Model.BlockedReason</p>
+            }
+        </div>
+    }
+
+    @if (Model.LockedByAdmin)
+    {
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-sm text-amber-800">
+            <p class="font-medium flex items-center gap-2"><i data-lucide="lock" class="w-4 h-4"></i>Verrouillé par l'équipe jusqu'au @Model.LockoutEnd!.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")</p>
+            @if (!string.IsNullOrEmpty(Model.LockReason))
+            {
+                <p class="mt-1 whitespace-pre-line break-words">Motif : @Model.LockReason</p>
             }
         </div>
     }
@@ -236,7 +247,7 @@
                             <div>
                                 <label for="blockReason" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Motif <span class="text-[#d92d20]" aria-hidden="true">*</span></label>
                                 <textarea id="blockReason" name="reason" rows="3" required minlength="@AdminUserDisplay.BlockReasonMinLength" maxlength="@AdminUserDisplay.BlockReasonMaxLength"
-                                          class="@inputClass resize-none" placeholder="Visible de l'équipe seulement"></textarea>
+                                          class="@inputClass resize-none" placeholder="Envoyé à la personne par e-mail"></textarea>
                             </div>
                             <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition bg-amber-600 text-white hover:bg-amber-700">
                                 <i data-lucide="user-x" class="w-4 h-4"></i>Désactiver le compte
@@ -266,16 +277,57 @@
                 </section>
             }
 
-            @if (Model.IsLocked && !Model.IsDeleted)
+            @* Verrouillage : déverrouiller s'il est verrouillé ; sinon formulaire (durée + motif) si c'est permis *@
+            @if (!Model.IsDeleted && (Model.IsLocked || Model.CanLock))
             {
-                <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3" aria-labelledby="lockTitle">
+                <section id="verrouiller" class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 space-y-3 scroll-mt-24" aria-labelledby="lockTitle">
                     <h2 id="lockTitle" class="text-base font-semibold text-[#0a0a0a]">Verrouillage</h2>
-                    <p class="text-sm text-neutral-500">Trop d'essais de mot de passe : verrouillé jusqu'au @Model.LockoutEnd!.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm").</p>
-                    <form asp-action="Unlock" asp-route-id="@Model.Id" method="post">
+                    @if (Model.IsLocked)
+                    {
+                        if (Model.LockedByAdmin)
+                        {
+                            <p class="text-sm text-neutral-500">Verrouillé par l'équipe jusqu'au @Model.LockoutEnd!.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm").</p>
+                        }
+                        else
+                        {
+                            <p class="text-sm text-neutral-500">Trop d'essais de mot de passe : verrouillé jusqu'au @Model.LockoutEnd!.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm").</p>
+                        }
+                    <form asp-action="Unlock" asp-route-id="@Model.Id" method="post"
+                          data-confirm="La personne pourra de nouveau se connecter tout de suite. Elle est prévenue par e-mail."
+                          data-confirm-title="Déverrouiller ce compte ?" data-confirm-ok="Déverrouiller" data-confirm-tone="neutral">
                         <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-100 inline-flex items-center justify-center gap-2 transition">
                             <i data-lucide="lock-open" class="w-4 h-4"></i>Déverrouiller
                         </button>
                     </form>
+                    }
+                    else
+                    {
+                        <p class="text-sm text-neutral-500">Interdit la connexion pendant une durée choisie. Contrairement à la désactivation, ses publications et annonces restent visibles.</p>
+                        <form asp-action="Lock" asp-route-id="@Model.Id" method="post" class="space-y-3"
+                              data-confirm="La personne est déconnectée à sa prochaine action et ne peut plus se connecter jusqu'à la fin du verrouillage. Elle est prévenue par e-mail."
+                              data-confirm-title="Verrouiller ce compte ?" data-confirm-ok="Verrouiller" data-confirm-tone="danger">
+                            <fieldset>
+                                <legend class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Durée</legend>
+                                <div class="grid grid-cols-3 gap-2">
+                                    @foreach (var d in AdminUserDisplay.LockDays)
+                                    {
+                                        <label class="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-neutral-200 text-sm cursor-pointer hover:bg-neutral-50 has-[:checked]:border-[#0a0a0a] has-[:checked]:bg-neutral-50">
+                                            <input type="radio" name="days" value="@d" checked="@(d == 7)" class="accent-[#0a0a0a]" />
+                                            <span>@d @(d == 1 ? "jour" : "jours")</span>
+                                        </label>
+                                    }
+                                </div>
+                            </fieldset>
+                            <div>
+                                <label for="lockReason" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Motif <span class="text-[#d92d20]" aria-hidden="true">*</span></label>
+                                <textarea id="lockReason" name="reason" rows="3" required minlength="@AdminUserDisplay.BlockReasonMinLength" maxlength="@AdminUserDisplay.BlockReasonMaxLength"
+                                          class="@inputClass resize-none" placeholder="Envoyé à la personne par e-mail"></textarea>
+                            </div>
+                            <button type="submit" class="w-full px-4 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition bg-amber-600 text-white hover:bg-amber-700">
+                                <i data-lucide="lock" class="w-4 h-4"></i>Verrouiller le compte
+                            </button>
+                        </form>
+                    }
                 </section>
             }
         </aside>

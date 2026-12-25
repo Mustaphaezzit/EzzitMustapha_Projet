@@ -48,6 +48,23 @@ namespace EzzitMustapha_MVC.Controllers
                 return null;
             }
 
+            // Verrouillé par l'équipe (6b) : déconnecté tout de suite, comme un compte désactivé
+            var now = DateTime.UtcNow;
+            if (user.LockedByAdmin && user.LockoutEnd != null && user.LockoutEnd > now)
+            {
+                HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).GetAwaiter().GetResult();
+                TempData["Error"] = "Votre compte est verrouillé jusqu'au " + user.LockoutEnd.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm") + ".";
+                return null;
+            }
+
+            // Verrouillage de l'équipe terminé (la personne a pu se reconnecter) : on efface le motif
+            if (user.LockedByAdmin)
+            {
+                user.LockedByAdmin = false;
+                user.LockReason = null;
+                _myDb.SaveChanges();
+            }
+
             return user;
         }
     }

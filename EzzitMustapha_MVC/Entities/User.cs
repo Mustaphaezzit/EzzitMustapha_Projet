@@ -22,6 +22,11 @@ public class User : Base
     public int FailedLoginCount { get; set; }
     public DateTime? LockoutEnd { get; set; }                          // verrouillé jusqu'à cette date
 
+    // Verrouillage décidé par un admin (6b) : même LockoutEnd, plus un motif obligatoire.
+    // false = verrouillage automatique après 5 essais de mot de passe.
+    public bool LockedByAdmin { get; set; }
+    [MaxLength(300)] public string? LockReason { get; set; }
+
     // Blocage par un admin
     public bool IsBlocked { get; set; }
     [MaxLength(300)] public string? BlockedReason { get; set; }

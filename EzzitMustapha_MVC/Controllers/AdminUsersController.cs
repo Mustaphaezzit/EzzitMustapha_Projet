@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace EzzitMustapha_MVC.Controllers
 {
-    // Gestion des comptes (Admin seulement) : modifier, activer/désactiver, changer le rôle,
-    // mettre à la corbeille, restaurer, supprimer définitivement.
+    // Gestion des comptes (Admin seulement) : modifier, activer/désactiver, verrouiller/déverrouiller, changer le rôle,
+    // mettre à la corbeille, restaurer, supprimer définitivement. E-mail à la personne quand l'état de son compte change.
     // Le rôle du cookie ouvre la porte ([Authorize]) ; GetCurrentAdmin() le revérifie en base à chaque requête.
     // Garde-fous : jamais sur son propre compte ; un Admin ne se désactive pas ; il reste toujours un Admin actif.
     [Route("admin/users")]
@@ -21,10 +21,12 @@ namespace EzzitMustapha_MVC.Controllers
         private const int MaxSearchLength = 100;
 
         private readonly AccountDataService _accountData;
+        private readonly EmailService _emailService;
 
-        public AdminUsersController(MyDbContext myDb, AccountDataService accountData) : base(myDb)
+        public AdminUsersController(MyDbContext myDb, AccountDataService accountData, EmailService emailService) : base(myDb)
         {
             _accountData = accountData;
+            _emailService = emailService;
         }
 
         // Admin en base, sinon null (un Admin rétrogradé perd l'accès sans attendre la fin de son cookie)
@@ -167,6 +169,8 @@ namespace EzzitMustapha_MVC.Controllers
             vm.BlockedAt = user.BlockedAt;
             vm.LockoutEnd = user.LockoutEnd;
             vm.IsLocked = user.LockoutEnd != null && user.LockoutEnd > now;
+            vm.LockedByAdmin = vm.IsLocked && user.LockedByAdmin;
+            vm.LockReason = vm.LockedByAdmin ? user.LockReason : null;
             vm.IsDeleted = user.IsDeleted;
             vm.DeletedAt = user.DeletedAt;
             vm.IsPurged = isPurged;
@@ -174,6 +178,7 @@ namespace EzzitMustapha_MVC.Controllers
             vm.IsLastAdmin = isLastAdmin;
             vm.CanEdit = !isPurged;
             vm.CanBlock = !isMe && !user.IsDeleted && user.Role != UserRole.Admin;
+            vm.CanLock = !isMe && !user.IsDeleted && user.Role != UserRole.Admin && !user.IsBlocked;
             vm.CanChangeRole = !isMe && !user.IsDeleted && !user.IsBlocked;
             vm.CanDelete = !isMe && !user.IsDeleted && !isLastAdmin;
 
@@ -354,6 +359,10 @@ namespace EzzitMustapha_MVC.Controllers
             AddAudit(admin.Id, "UserBlocked", user.Id, null);
             _myDb.SaveChanges();
 
+            SendAccountEmail(user, "Votre compte est désactivé",
+                "L'équipe Nbehni a désactivé votre compte : vous ne pouvez plus vous connecter, et vos publications et annonces ne sont plus affichées.",
+                reason);
+
             TempData["Success"] = "Compte désactivé. La personne est déconnectée et ses publications et annonces sont masquées.";
             return RedirectToAction(nameof(Details), new { id });
         }
@@ -376,12 +385,66 @@ namespace EzzitMustapha_MVC.Controllers
                 user.UpdatedAt = DateTime.UtcNow;
                 AddAudit(admin.Id, "UserUnblocked", user.Id, null);
                 _myDb.SaveChanges();
+
+                SendAccountEmail(user, "Votre compte est de nouveau actif",
+                    "L'équipe Nbehni a réactivé votre compte : vous pouvez de nouveau vous connecter.", null);
             }
 
             TempData["Success"] = "Compte activé : la personne peut de nouveau se connecter.";
             return Back(back, id);
         }
 
+        // ==================== VERROUILLER / DÉVERROUILLER ====================
+
+        // Verrouillage temporaire (1, 7 ou 30 jours) avec motif : la personne est déconnectée et ne peut plus se connecter
+        // jusqu'à la date de fin ; contrairement à la désactivation, ses publications et annonces restent visibles.
+        // Sur un compte déjà verrouillé : remplace la durée et le motif.
+        [HttpPost("{id:int}/verrouiller")]
+        [ValidateAntiForgeryToken]
+        public IActionResult Lock(int id, int days, string? reason)
+        {
+            var admin = GetCurrentAdmin();
+            if (admin == null) return RedirectToAction("Index", "Auth");
+
+            var user = _myDb.Users.FirstOrDefault(u => u.Id == id);
+            if (user == null) return NotFound();
+
+            reason = (reason ?? "").Trim();
+            string? error = null;
+            if (user.Id == admin.Id) error = "Vous ne pouvez pas verrouiller votre propre compte.";
+            else if (user.IsDeleted) error = "Ce compte est dans la corbeille.";
+            else if (user.Role == UserRole.Admin) error = "Un Admin ne peut pas être verrouillé : changez d'abord son rôle.";
+            else if (user.IsBlocked) error = "Ce compte est déjà désactivé.";
+            else if (!AdminUserDisplay.LockDays.Contains(days)) error = "Choisissez la durée du verrouillage.";
+            else if (reason.Length < AdminUserDisplay.BlockReasonMinLength || reason.Length > AdminUserDisplay.BlockReasonMaxLength)
+                error = "Indiquez le motif (" + AdminUserDisplay.BlockReasonMinLength + " à " + AdminUserDisplay.BlockReasonMaxLength + " caractères).";
+
+            if (error != null)
+            {
+                TempData["Error"] = error;
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            // Effet immédiat : GetCurrentUser() le déconnecte à sa prochaine requête,
+            // et la page de connexion refuse l'accès tant que LockoutEnd n'est pas passé.
+            user.LockoutEnd = DateTime.UtcNow.AddDays(days);
+            user.LockedByAdmin = true;
+            user.LockReason = reason;
+            user.FailedLoginCount = 0;
+            user.UpdatedAt = DateTime.UtcNow;
+            AddAudit(admin.Id, "UserLocked", user.Id, days + " jour(s)");   // durée seulement, jamais le motif
+            _myDb.SaveChanges();
+
+            SendAccountEmail(user, "Votre compte est verrouillé",
+                "L'équipe Nbehni a verrouillé votre compte jusqu'au " + user.LockoutEnd.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")
+                + ". Vous ne pouvez pas vous connecter avant cette date.",
+                reason);
+
+            TempData["Success"] = "Compte verrouillé pour " + days + " jour(s). La personne est déconnectée.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // Lève un verrouillage : par l'équipe, ou automatique (trop d'essais de mot de passe)
         [HttpPost("{id:int}/deverrouiller")]
         [ValidateAntiForgeryToken]
         public IActionResult Unlock(int id)
@@ -392,13 +455,23 @@ namespace EzzitMustapha_MVC.Controllers
             var user = _myDb.Users.FirstOrDefault(u => u.Id == id && !u.IsDeleted);
             if (user == null) return NotFound();
 
+            bool wasLocked = user.LockoutEnd != null && user.LockoutEnd > DateTime.UtcNow;
+
             user.FailedLoginCount = 0;
             user.LockoutEnd = null;
+            user.LockedByAdmin = false;
+            user.LockReason = null;
             user.UpdatedAt = DateTime.UtcNow;
             AddAudit(admin.Id, "UserUnlocked", user.Id, null);
             _myDb.SaveChanges();
 
-            TempData["Success"] = "Compte déverrouillé : la personne peut de nouveau essayer de se connecter.";
+            if (wasLocked)
+            {
+                SendAccountEmail(user, "Votre compte est déverrouillé",
+                    "L'équipe Nbehni a déverrouillé votre compte : vous pouvez de nouveau vous connecter.", null);
+            }
+
+            TempData["Success"] = "Compte déverrouillé : la personne peut de nouveau se connecter.";
             return RedirectToAction(nameof(Details), new { id });
         }
 
@@ -574,6 +647,23 @@ namespace EzzitMustapha_MVC.Controllers
         private int OtherActiveAdmins(int exceptUserId)
         {
             return _myDb.Users.Count(u => u.Id != exceptUserId && !u.IsDeleted && !u.IsBlocked && u.Role == UserRole.Admin);
+        }
+
+        // E-mail à la personne, envoyé APRÈS l'enregistrement : une panne SMTP n'annule jamais la décision.
+        // Pas d'adresse e-mail (compte par téléphone seulement) : rien n'est envoyé.
+        private void SendAccountEmail(User user, string title, string text, string? reason)
+        {
+            if (string.IsNullOrWhiteSpace(user.Email)) return;
+
+            try
+            {
+                var link = Url.Action("Index", "Auth", null, Request.Scheme)!;
+                _emailService.EnvoyerEtatCompte(user.Email, user.FullName, title, text, reason, link);
+            }
+            catch (Exception)
+            {
+                TempData["Warning"] = "Décision enregistrée, mais l'e-mail à la personne n'a pas pu être envoyé.";
+            }
         }
 
         // Identifiants seulement (jamais le motif ni une valeur personnelle) ; details = rôle ou noms des champs changés
