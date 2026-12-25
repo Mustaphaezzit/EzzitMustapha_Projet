@@ -149,6 +149,9 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+// Réponse d'erreur sans contenu (NotFound(), URL inconnue...) → page d'erreur en français
+app.UseStatusCodePagesWithReExecute("/erreur/{0}");
+
 app.UseHttpsRedirection();
 
 // Vidéos : servies par le middleware classique, qui gère correctement les requêtes de plage (Range).

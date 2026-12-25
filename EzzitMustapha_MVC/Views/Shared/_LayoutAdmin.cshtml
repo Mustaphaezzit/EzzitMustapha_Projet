@@ -17,6 +17,7 @@
         (Key: "admin-dashboard",  Controller: "AdminDashboard", Action: "Index", Icon: "layout-dashboard", Label: "Tableau de bord",     Soon: false, AdminOnly: false),
         (Key: "admin-vehicles",   Controller: "AdminVehicles",  Action: "Index", Icon: "file-check",       Label: "Véhicules à valider", Soon: false, AdminOnly: false),
         (Key: "admin-moderation", Controller: "AdminModeration", Action: "Index", Icon: "shield-alert",    Label: "Modération",          Soon: false, AdminOnly: false),
+        (Key: "admin-scanners",   Controller: "AdminScanners",  Action: "Index", Icon: "ban",              Label: "Liste noire",         Soon: false, AdminOnly: false),
         (Key: "admin-users",      Controller: "AdminUsers",     Action: "Index", Icon: "users",            Label: "Utilisateurs",        Soon: false, AdminOnly: true)
     }.Where(i => !i.AdminOnly || isAdmin).ToArray();
 

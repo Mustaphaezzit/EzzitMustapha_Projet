@@ -1,0 +1,151 @@
+@model List<EzzitMustapha_MVC.Models.AdminScannerItem>
+@{
+    ViewData["Title"] = "Liste noire des scanners";
+    ViewData["ActiveNav"] = "admin-scanners";
+
+    string filter = ViewBag.Filter;
+    int currentPage = ViewBag.Page;
+    int totalPages = ViewBag.TotalPages;
+
+    const string pillOn = "bg-[#0a0a0a] text-white border-[#0a0a0a]";
+    const string pillOff = "bg-white text-neutral-600 border-neutral-200 hover:text-[#0a0a0a] hover:border-neutral-300";
+    const string pillClass = "px-3.5 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 border transition";
+    const string countOn = "bg-white/15";
+    const string countOff = "bg-neutral-100 text-neutral-500";
+
+    // "blocked" est l'onglet par défaut : pas besoin de le mettre dans l'adresse
+    string? filterRoute = filter;
+    if (filter == "blocked") filterRoute = null;
+
+    string emptyMessage = "Aucune session n'est bloquée en ce moment.";
+    if (filter == "suspect") emptyMessage = "Aucune session signalée à surveiller.";
+    if (filter == "all") emptyMessage = "Aucune session de scan pour l'instant.";
+}
+
+<div class="w-full space-y-6">
+
+    <div>
+        <h1 class="text-2xl font-semibold text-[#0a0a0a]">Liste noire des scanners</h1>
+        <p class="text-sm text-neutral-500 font-light mt-0.5">
+            Les scanners n'ont pas de compte : chaque session est reconnue par une empreinte chiffrée, jamais par une adresse IP en clair.
+            Une session bloquée ne peut plus envoyer d'alerte ni écrire dans le chat.
+        </p>
+    </div>
+
+    <!-- ==================== ONGLETS ==================== -->
+    <nav class="flex flex-wrap gap-2" aria-label="Filtrer les sessions">
+        <a asp-action="Index" aria-current="@(filter == "blocked" ? "page" : null)"
+           class="@pillClass @(filter == "blocked" ? pillOn : pillOff)">
+            <i data-lucide="ban" class="w-4 h-4"></i><span>Bloqués</span>
+            <span class="text-xs font-semibold px-1.5 py-0.5 rounded-md @(filter == "blocked" ? countOn : countOff)">@ViewBag.BlockedCount</span>
+        </a>
+        <a asp-action="Index" asp-route-filter="suspect" aria-current="@(filter == "suspect" ? "page" : null)"
+           class="@pillClass @(filter == "suspect" ? pillOn : pillOff)">
+            <i data-lucide="eye" class="w-4 h-4"></i><span>À surveiller</span>
+            <span class="text-xs font-semibold px-1.5 py-0.5 rounded-md @(filter == "suspect" ? countOn : countOff)">@ViewBag.SuspectCount</span>
+        </a>
+        <a asp-action="Index" asp-route-filter="all" aria-current="@(filter == "all" ? "page" : null)"
+           class="@pillClass @(filter == "all" ? pillOn : pillOff)">
+            <i data-lucide="scan-line" class="w-4 h-4"></i><span>Toutes les sessions</span>
+            <span class="text-xs font-semibold px-1.5 py-0.5 rounded-md @(filter == "all" ? countOn : countOff)">@ViewBag.AllCount</span>
+        </a>
+    </nav>
+
+    @if (Model.Count == 0)
+    {
+        <section class="bg-white border border-neutral-200 rounded-3xl p-10 text-center">
+            <span class="w-14 h-14 rounded-2xl bg-neutral-100 text-neutral-500 inline-flex items-center justify-center mb-4">
+                <i data-lucide="shield-check" class="w-7 h-7"></i>
+            </span>
+            <h2 class="text-base font-semibold text-[#0a0a0a]">Rien à afficher</h2>
+            <p class="text-sm text-neutral-500 font-light mt-1">@emptyMessage</p>
+        </section>
+    }
+    else
+    {
+        <!-- ==================== SESSIONS ==================== -->
+        <ul class="space-y-3">
+            @foreach (var s in Model)
+            {
+                string banLabel = "Bloquée sans fin";
+                if (s.BannedUntil.HasValue)
+                {
+                    banLabel = "Bloquée jusqu'au " + s.BannedUntil.Value.ToLocalTime().ToString("dd/MM/yyyy");
+                }
+
+                <li class="bg-white border rounded-3xl p-5 @(s.IsBanned ? "border-[#fecdca]" : "border-neutral-200")">
+                    <div class="flex flex-col lg:flex-row lg:items-center gap-4">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-semibold text-[#0a0a0a]">Session #@s.Id</span>
+                                <code class="text-[11px] px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-500" title="Début de l'empreinte chiffrée">@s.ShortHash…</code>
+                                @if (s.IsBanned)
+                                {
+                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#d92d20] text-white inline-flex items-center gap-1">
+                                        <i data-lucide="ban" class="w-3 h-3"></i>@banLabel
+                                    </span>
+                                }
+                            </div>
+                            <dl class="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                                <div><dt class="text-neutral-500">Alertes</dt><dd class="font-semibold text-sm text-[#0a0a0a]">@s.AlertCount</dd></div>
+                                <div><dt class="text-neutral-500">Véhicules alertés</dt><dd class="font-semibold text-sm text-[#0a0a0a]">@s.VehicleCount</dd></div>
+                                <div><dt class="text-neutral-500">Signalée</dt><dd class="font-semibold text-sm @(s.AbuseReportCount > 0 ? "text-[#d92d20]" : "text-[#0a0a0a]")">@s.AbuseReportCount fois</dd></div>
+                                <div><dt class="text-neutral-500">Abus confirmés</dt><dd class="font-semibold text-sm @(s.ConfirmedAbuseCount > 0 ? "text-[#d92d20]" : "text-[#0a0a0a]")">@s.ConfirmedAbuseCount</dd></div>
+                                <div><dt class="text-neutral-500">Vue le</dt><dd class="font-medium text-[#0a0a0a]">@s.LastSeenAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd></div>
+                            </dl>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row gap-2 lg:w-[22rem] shrink-0">
+                            <form asp-action="Ban" asp-route-id="@s.Id" method="post" class="flex gap-2 flex-1"
+                                  data-confirm="@(s.IsBanned ? "La nouvelle durée remplace l'ancienne." : "Cette session ne pourra plus envoyer d'alerte ni écrire dans le chat.")"
+                                  data-confirm-title="@(s.IsBanned ? "Changer la durée ?" : "Bloquer cette session ?")" data-confirm-ok="Confirmer" data-confirm-tone="danger">
+                                <input type="hidden" name="filter" value="@filterRoute" />
+                                <input type="hidden" name="page" value="@currentPage" />
+                                <div class="flex-1 min-w-0">
+                                    <select id="days-@s.Id" name="days" aria-label="Durée du blocage">
+                                        <option value="7">7 jours</option>
+                                        <option value="30" selected>30 jours</option>
+                                        <option value="90">90 jours</option>
+                                        <option value="0">Sans fin</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-medium text-[#d92d20] border border-[#fecdca] bg-white hover:bg-[#fef3f2] inline-flex items-center gap-1.5 transition whitespace-nowrap">
+                                    <i data-lucide="ban" class="w-4 h-4"></i>@(s.IsBanned ? "Modifier" : "Bloquer")
+                                </button>
+                            </form>
+                            @if (s.IsBanned)
+                            {
+                                <form asp-action="Unban" asp-route-id="@s.Id" method="post"
+                                      data-confirm="Cette session pourra de nouveau envoyer des alertes." data-confirm-title="Débloquer ?" data-confirm-ok="Débloquer" data-confirm-tone="neutral">
+                                    <input type="hidden" name="filter" value="@filterRoute" />
+                                    <input type="hidden" name="page" value="@currentPage" />
+                                    <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-100 inline-flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+                                        <i data-lucide="unlock" class="w-4 h-4"></i>Débloquer
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                </li>
+            }
+        </ul>
+
+        <!-- ==================== PAGINATION ==================== -->
+        @if (totalPages > 1)
+        {
+            <nav class="flex items-center justify-between gap-3 text-sm" aria-label="Pagination">
+                <span class="text-neutral-500">Page @currentPage sur @totalPages · @ViewBag.TotalCount session(s)</span>
+                <div class="flex gap-2">
+                    @if (currentPage > 1)
+                    {
+                        <a asp-action="Index" asp-route-filter="@filterRoute" asp-route-page="@(currentPage - 1)" class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition"><i data-lucide="chevron-left" class="w-4 h-4"></i>Précédente</a>
+                    }
+                    @if (currentPage < totalPages)
+                    {
+                        <a asp-action="Index" asp-route-filter="@filterRoute" asp-route-page="@(currentPage + 1)" class="px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">Suivante<i data-lucide="chevron-right" class="w-4 h-4"></i></a>
+                    }
+                </div>
+            </nav>
+        }
+    }
+</div>
