@@ -292,10 +292,14 @@
         </header>
 
         <!-- Contenu de la page (pleine largeur) -->
-        <main id="contenu" class="flex-1 w-full px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
+        @* ViewData["FullHeight"] = true (messagerie) : marges réduites et pas de pied de page, la page occupe tout l'écran *@
+        @{ bool fullHeight = ViewData["FullHeight"] is true; }
+        <main id="contenu" class="flex-1 w-full px-4 sm:px-6 lg:px-8 @(fullHeight ? "py-4 lg:py-5" : "py-8 lg:py-10")">
             @RenderBody()
         </main>
 
+        @if (!fullHeight)
+        {
         <!-- Footer discret (pleine largeur) -->
         <footer class="border-t border-neutral-200/80 bg-white mt-auto">
             <div class="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-neutral-400">
@@ -306,6 +310,7 @@
                 </span>
             </div>
         </footer>
+        }
     </div>
 
     <!-- Fenêtre de confirmation commune (formulaires avec data-confirm) -->

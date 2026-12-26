@@ -23,25 +23,28 @@ namespace EzzitMustapha_MVC.Controllers
             _conversations = conversations;
         }
 
-        // ==================== BOÎTE DE RÉCEPTION ====================
+        // ==================== BOÎTE DE RÉCEPTION (deux volets : liste à gauche, conversation à droite) ====================
 
         [HttpGet]
-        public IActionResult Index(string filter = "all", int page = 1)
+        public IActionResult Index(string filter = "all", string? q = null, int page = 1)
         {
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
-            int me = user.Id;
+
+            return View(BuildInbox(user.Id, filter, q, page, null));
+        }
+
+        // Liste de gauche : sert à la page Messages ET à chaque page Conversation (qui l'affiche à côté du fil).
+        // filter : all | unread | open | alerts | listings ; q : recherche (null = aucune) ; activeId : conversation ouverte.
+        private MessageInboxViewModel BuildInbox(int me, string filter, string? q, int page, int? activeId)
+        {
             var now = DateTime.UtcNow;
 
-            if (filter != "unread" && filter != "open") filter = "all";
-            bool onlyUnread = filter == "unread";
-            bool onlyOpen = filter == "open";
+            if (!MessageDisplay.Filters.Contains(filter)) filter = "all";
+            q = string.IsNullOrWhiteSpace(q) ? null : q.Trim();
+            if (q != null && q.Length > 100) q = q.Substring(0, 100);
 
-            int allCount = CountInbox(me, now, false, false);
-            int unreadCount = CountInbox(me, now, true, false);
-            int openCount = CountInbox(me, now, false, true);
-            int totalCount = CountInbox(me, now, onlyUnread, onlyOpen);
-
+            int totalCount = CountInbox(me, now, filter, q);
             int totalPages = (int)Math.Ceiling(totalCount / (double)PageSize);
             if (totalPages < 1) totalPages = 1;
             if (page < 1) page = 1;
@@ -50,22 +53,38 @@ namespace EzzitMustapha_MVC.Controllers
             // Même condition que CountInbox (voir ses commentaires)
             var rows = _myDb.Conversations
                 .Where(c => !c.IsDeleted
+                    // J'y participe, et l'alerte est encore visible ou l'annonce n'est pas supprimée
                     && c.Participants.Any(p => p.UserId == me)
                     && ((c.Alert != null
                          && !c.Alert.IsDeleted
                          && (c.Alert.ModerationStatus == ModerationStatus.Visible || c.Alert.ModerationStatus == ModerationStatus.Flagged)
                          && !c.Alert.Vehicle.IsDeleted)
                         || (c.Listing != null && !c.Listing.IsDeleted))
+                    // Une conversation sans aucun message n'est listée que pour le scanner (pour le propriétaire ce n'est qu'une alerte,
+                    // et une conversation d'annonce n'existe vraiment qu'à partir du premier message)
                     && (c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible)
                         || (c.Alert != null && c.Alert.Vehicle.OwnerId != me))
-                    && (!onlyUnread
+                    // Filtre « Non lues » : un message visible reçu, plus récent que mon dernier message lu
+                    && (filter != "unread"
                         || c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible && m.SenderUserId != me
                                                && c.Participants.Any(p => p.UserId == me && m.Id > (p.LastReadMessageId ?? 0))))
-                    && (!onlyOpen
+                    // Filtre « Ouvertes » : non fermée, non expirée, annonce non retirée / alerte non classée abus
+                    && (filter != "open"
                         || (!c.IsClosed && (c.ExpiresAt == null || c.ExpiresAt > now)
                             && (c.ListingId != null
                                 ? c.Listing!.ModerationStatus != ModerationStatus.Hidden && c.Listing.ModerationStatus != ModerationStatus.Removed
-                                : c.Alert!.Status != AlertStatus.Spam && c.Alert.Status != AlertStatus.Blocked))))
+                                : c.Alert!.Status != AlertStatus.Spam && c.Alert.Status != AlertStatus.Blocked)))
+                    // Filtres « Alertes » et « Annonces »
+                    && (filter != "alerts" || c.ListingId == null)
+                    && (filter != "listings" || c.ListingId != null)
+                    // Recherche : seulement dans ce que la personne voit déjà (jamais le nom d'un propriétaire « Conducteur »)
+                    && (q == null
+                        || c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible && m.Content.Contains(q))
+                        || (c.Listing != null && (c.Listing.Title.Contains(q)
+                            || c.Participants.Any(p => p.UserId != me && p.User.Pseudo != null && p.User.Pseudo.Contains(q))))
+                        || (c.Alert != null && (c.Alert.Vehicle.Brand.Contains(q) || c.Alert.Vehicle.Model.Contains(q)
+                            || (c.Alert.Vehicle.OwnerId == me && c.Type == ConversationType.Private
+                                && c.Participants.Any(p => p.UserId != me && p.User.FullName.Contains(q)))))))
                 .OrderByDescending(c => c.LastMessageAt ?? c.CreatedAt)
                 .Skip((page - 1) * PageSize)
                 .Take(PageSize)
@@ -146,50 +165,66 @@ namespace EzzitMustapha_MVC.Controllers
                 };
             }).ToList();
 
-            return View(new MessageInboxViewModel
-            {
-                Filter = filter,
-                Page = page,
-                TotalPages = totalPages,
-                TotalCount = totalCount,
-                AllCount = allCount,
-                UnreadCount = unreadCount,
-                OpenCount = openCount,
-                Items = items
-            });
+            var vm = new MessageInboxViewModel();
+            vm.Filter = filter;
+            vm.Search = q;
+            vm.ActiveId = activeId;
+            vm.Page = page;
+            vm.TotalPages = totalPages;
+            vm.TotalCount = totalCount;
+            // Nombres des filtres : sans la recherche
+            vm.AllCount = CountInbox(me, now, "all", null);
+            vm.UnreadCount = CountInbox(me, now, "unread", null);
+            vm.OpenCount = CountInbox(me, now, "open", null);
+            vm.AlertCount = CountInbox(me, now, "alerts", null);
+            vm.ListingCount = CountInbox(me, now, "listings", null);
+            vm.Items = items;
+            return vm;
         }
 
-        // Nombre de conversations de la boîte de réception (onlyUnread : avec message non lu ; onlyOpen : où l'on peut encore écrire)
-        private int CountInbox(int me, DateTime now, bool onlyUnread, bool onlyOpen)
+        // Nombre de conversations de la boîte de réception pour un filtre et une recherche (même condition que BuildInbox)
+        private int CountInbox(int me, DateTime now, string filter, string? q)
         {
             return _myDb.Conversations.Count(c => !c.IsDeleted
-                // J'y participe, et l'alerte est encore visible ou l'annonce n'est pas supprimée
-                && c.Participants.Any(p => p.UserId == me)
-                && ((c.Alert != null
-                     && !c.Alert.IsDeleted
-                     && (c.Alert.ModerationStatus == ModerationStatus.Visible || c.Alert.ModerationStatus == ModerationStatus.Flagged)
-                     && !c.Alert.Vehicle.IsDeleted)
-                    || (c.Listing != null && !c.Listing.IsDeleted))
-                // Une conversation sans aucun message n'est listée que pour le scanner (pour le propriétaire ce n'est qu'une alerte,
-                // et une conversation d'annonce n'existe vraiment qu'à partir du premier message)
-                && (c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible)
-                    || (c.Alert != null && c.Alert.Vehicle.OwnerId != me))
-                // Non lue : un message visible reçu, plus récent que mon dernier message lu
-                && (!onlyUnread
-                    || c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible && m.SenderUserId != me
-                                           && c.Participants.Any(p => p.UserId == me && m.Id > (p.LastReadMessageId ?? 0))))
-                // Ouverte : non fermée, non expirée, annonce non retirée / alerte non classée abus
-                && (!onlyOpen
-                    || (!c.IsClosed && (c.ExpiresAt == null || c.ExpiresAt > now)
-                        && (c.ListingId != null
-                            ? c.Listing!.ModerationStatus != ModerationStatus.Hidden && c.Listing.ModerationStatus != ModerationStatus.Removed
-                            : c.Alert!.Status != AlertStatus.Spam && c.Alert.Status != AlertStatus.Blocked))));
+                    // J'y participe, et l'alerte est encore visible ou l'annonce n'est pas supprimée
+                    && c.Participants.Any(p => p.UserId == me)
+                    && ((c.Alert != null
+                         && !c.Alert.IsDeleted
+                         && (c.Alert.ModerationStatus == ModerationStatus.Visible || c.Alert.ModerationStatus == ModerationStatus.Flagged)
+                         && !c.Alert.Vehicle.IsDeleted)
+                        || (c.Listing != null && !c.Listing.IsDeleted))
+                    // Une conversation sans aucun message n'est listée que pour le scanner (pour le propriétaire ce n'est qu'une alerte,
+                    // et une conversation d'annonce n'existe vraiment qu'à partir du premier message)
+                    && (c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible)
+                        || (c.Alert != null && c.Alert.Vehicle.OwnerId != me))
+                    // Filtre « Non lues » : un message visible reçu, plus récent que mon dernier message lu
+                    && (filter != "unread"
+                        || c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible && m.SenderUserId != me
+                                               && c.Participants.Any(p => p.UserId == me && m.Id > (p.LastReadMessageId ?? 0))))
+                    // Filtre « Ouvertes » : non fermée, non expirée, annonce non retirée / alerte non classée abus
+                    && (filter != "open"
+                        || (!c.IsClosed && (c.ExpiresAt == null || c.ExpiresAt > now)
+                            && (c.ListingId != null
+                                ? c.Listing!.ModerationStatus != ModerationStatus.Hidden && c.Listing.ModerationStatus != ModerationStatus.Removed
+                                : c.Alert!.Status != AlertStatus.Spam && c.Alert.Status != AlertStatus.Blocked)))
+                    // Filtres « Alertes » et « Annonces »
+                    && (filter != "alerts" || c.ListingId == null)
+                    && (filter != "listings" || c.ListingId != null)
+                    // Recherche : seulement dans ce que la personne voit déjà (jamais le nom d'un propriétaire « Conducteur »)
+                    && (q == null
+                        || c.Messages.Any(m => !m.IsDeleted && m.ModerationStatus == ModerationStatus.Visible && m.Content.Contains(q))
+                        || (c.Listing != null && (c.Listing.Title.Contains(q)
+                            || c.Participants.Any(p => p.UserId != me && p.User.Pseudo != null && p.User.Pseudo.Contains(q))))
+                        || (c.Alert != null && (c.Alert.Vehicle.Brand.Contains(q) || c.Alert.Vehicle.Model.Contains(q)
+                            || (c.Alert.Vehicle.OwnerId == me && c.Type == ConversationType.Private
+                                && c.Participants.Any(p => p.UserId != me && p.User.FullName.Contains(q)))))));
         }
 
         // ==================== UNE CONVERSATION ====================
 
+        // filter et q : gardés pour que la liste de gauche reste celle que la personne regardait
         [HttpGet]
-        public IActionResult Conversation(int id)
+        public IActionResult Conversation(int id, string filter = "all", string? q = null)
         {
             var user = GetCurrentUser();
             if (user is null) return RedirectToAction("Index", "Auth");
@@ -197,7 +232,7 @@ namespace EzzitMustapha_MVC.Controllers
             var conversation = _conversations.FindForParticipant(id, user.Id);
             if (conversation is null) return NotFound();
 
-            if (conversation.ListingId != null) return ListingConversation(conversation, user.Id);
+            if (conversation.ListingId != null) return ListingConversation(conversation, user.Id, filter, q);
 
             var info = _myDb.VehicleAlerts
                 .Where(a => a.Id == conversation.AlertId)
@@ -210,6 +245,7 @@ namespace EzzitMustapha_MVC.Controllers
 
             var messages = _conversations.LoadMessages(conversation.Id, user.Id);
             _conversations.MarkRead(conversation.Id, user.Id, messages);
+            var inbox = BuildInbox(user.Id, filter, q, 1, id);   // après MarkRead : la conversation ouverte n'est plus « non lue »
 
             return View(new ConversationPageViewModel
             {
@@ -227,12 +263,13 @@ namespace EzzitMustapha_MVC.Controllers
                 IsOpen = ConversationService.IsOpen(conversation, info.Status),
                 ExpiresAt = conversation.ExpiresAt,
                 JustSent = TempData["ChatJustSent"] is true,
-                Messages = messages
+                Messages = messages,
+                Inbox = inbox
             });
         }
 
         // Conversation de la marketplace : l'annonce à droite, l'autre personne par son pseudo
-        private IActionResult ListingConversation(Conversation conversation, int me)
+        private IActionResult ListingConversation(Conversation conversation, int me, string filter, string? q)
         {
             var listing = _myDb.Listings
                 .Where(l => l.Id == conversation.ListingId)
@@ -255,6 +292,7 @@ namespace EzzitMustapha_MVC.Controllers
 
             var messages = _conversations.LoadMessages(conversation.Id, me);
             _conversations.MarkRead(conversation.Id, me, messages);
+            var inbox = BuildInbox(me, filter, q, 1, conversation.Id);
 
             var category = MarketplaceDisplay.Category(listing.Category);
             return View(new ConversationPageViewModel
@@ -272,7 +310,8 @@ namespace EzzitMustapha_MVC.Controllers
                 ListingState = state,
                 ListingVisible = state == null,
                 IsOpen = _conversations.IsOpenNow(conversation),
-                Messages = messages
+                Messages = messages,
+                Inbox = inbox
             });
         }
 

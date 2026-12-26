@@ -28,6 +28,8 @@ namespace EzzitMustapha_MVC.Models
         public int Id { get; set; }
         public bool Mine { get; set; }
         public string Content { get; set; } = "";
-        public string Time { get; set; } = "";
+        public string Time { get; set; } = "";     // dd/MM HH:mm (chat anonyme)
+        public string Day { get; set; } = "";      // yyyy-MM-dd (heure locale) : séparateurs de jour dans le fil
+        public string Clock { get; set; } = "";    // HH:mm, affiché dans la bulle
     }
 }

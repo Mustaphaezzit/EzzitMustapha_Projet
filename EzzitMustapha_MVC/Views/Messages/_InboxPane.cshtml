@@ -1,0 +1,149 @@
+@model EzzitMustapha_MVC.Models.MessageInboxViewModel
+@* Volet gauche de la messagerie : titre, recherche, filtres, liste des conversations.
+   Utilisé par Messages/Index et par Messages/Conversation (à côté du fil). *@
+@{
+    string? filterRoute = Model.Filter == "all" ? null : Model.Filter;   // pas de ?filter=all dans les liens
+}
+
+<div class="px-4 pt-4 pb-3 border-b border-neutral-100 space-y-3">
+    <div class="flex items-center justify-between">
+        <h1 class="text-xl font-semibold text-[#0a0a0a]">Messages</h1>
+        @if (Model.UnreadCount > 0)
+        {
+            <span class="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">@Model.UnreadCount non lue(s)</span>
+        }
+    </div>
+
+    <!-- Recherche : envoyée au serveur (touche Entrée), dans le nom, le véhicule, l'annonce et le texte des messages -->
+    <form asp-action="Index" method="get" role="search">
+        @if (filterRoute != null)
+        {
+            <input type="hidden" name="filter" value="@filterRoute" />
+        }
+        <label for="convSearch" class="sr-only">Rechercher une conversation</label>
+        <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="convSearch" name="q" value="@Model.Search" maxlength="100" autocomplete="off" type="search"
+                   placeholder="Rechercher puis Entrée"
+                   class="w-full h-10 pl-10 pr-9 rounded-xl bg-neutral-100 border border-transparent text-sm placeholder:text-neutral-400 focus:bg-white focus:border-neutral-300 focus:outline-none transition" />
+            @if (Model.Search != null)
+            {
+                <a asp-action="Index" asp-route-filter="@filterRoute" aria-label="Effacer la recherche"
+                   class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-[#0a0a0a]"><i data-lucide="x" class="w-4 h-4"></i></a>
+            }
+        </div>
+    </form>
+
+    <nav class="flex flex-wrap gap-1" aria-label="Filtrer les conversations">
+        @foreach (var f in MessageDisplay.Filters)
+        {
+            bool active = f == Model.Filter;
+            int count = Model.CountFor(f);
+            <a asp-action="Index" asp-route-filter="@(f == "all" ? null : f)" asp-route-q="@Model.Search"
+               aria-current="@(active ? "page" : null)"
+               class="shrink-0 px-2.5 py-1.5 rounded-full text-xs font-medium transition @(active ? "bg-[#0a0a0a] text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200")">
+                @MessageDisplay.FilterLabel(f)
+                @if (count > 0 && f != "all")
+                {
+                    <span class="ms-0.5 @(active ? "text-white/70" : "text-neutral-400")">@count</span>
+                }
+            </a>
+        }
+    </nav>
+</div>
+
+<div class="flex-1 overflow-y-auto">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="px-6 py-14 text-center">
+            <span class="w-12 h-12 rounded-2xl bg-neutral-100 text-neutral-500 inline-flex items-center justify-center mb-3">
+                <i data-lucide="@(Model.Search != null ? "search-x" : "message-square-dashed")" class="w-6 h-6"></i>
+            </span>
+            <p class="text-sm font-medium text-[#0a0a0a]">@(Model.Search != null ? "Aucun résultat" : "Aucune conversation")</p>
+            <p class="text-xs text-neutral-500 mt-1">@(Model.Search != null ? "Essayez un autre mot ou un autre filtre." : "Vos échanges après une alerte ou une annonce apparaîtront ici.")</p>
+        </div>
+    }
+    else
+    {
+        <ul class="divide-y divide-neutral-100" role="list">
+            @foreach (var c in Model.Items)
+            {
+                bool active = c.Id == Model.ActiveId;
+
+                // Rond à gauche : icône voiture (je parle au propriétaire), icône personne (scanner anonyme),
+                // sinon l'initiale du nom (scanner qui a donné son nom) ou du pseudo (annonce, sans le « @ »)
+                string avatarIcon = "";
+                string initial = "";
+                if (c.IsListing)
+                    initial = c.CounterpartName.Length > 1 ? c.CounterpartName.Substring(1, 1).ToUpperInvariant() : "?";
+                else if (!c.AmOwner)
+                    avatarIcon = "car";
+                else if (c.CounterpartAnonymous)
+                    avatarIcon = "user-round";
+                else
+                    initial = c.CounterpartName.Length > 0 ? c.CounterpartName.Substring(0, 1).ToUpperInvariant() : "?";
+
+                <li>
+                    <a asp-action="Conversation" asp-route-id="@c.Id" asp-route-filter="@filterRoute" asp-route-q="@Model.Search"
+                       aria-current="@(active ? "page" : null)"
+                       class="flex items-center gap-3 px-4 py-3 transition @(active ? "bg-neutral-100" : "hover:bg-neutral-50")">
+                        <span class="w-12 h-12 rounded-full inline-flex items-center justify-center shrink-0 font-semibold @(avatarIcon != "" ? "bg-neutral-200 text-neutral-600" : "bg-sky-100 text-sky-800")" aria-hidden="true">
+                            @if (avatarIcon != "")
+                            {
+                                <i data-lucide="@avatarIcon" class="w-5 h-5"></i>
+                            }
+                            else
+                            {
+                                @initial
+                            }
+                        </span>
+                        <span class="flex-1 min-w-0">
+                            <span class="flex items-baseline justify-between gap-2">
+                                <span class="text-[15px] font-medium text-[#0a0a0a] truncate">@c.CounterpartName</span>
+                                <span class="text-[11px] whitespace-nowrap @(c.Unread > 0 ? "text-emerald-600 font-semibold" : "text-neutral-400")">@MessageDisplay.When(c.LastActivity)</span>
+                            </span>
+                            <span class="flex items-center gap-1 text-[11px] text-neutral-500 truncate mt-0.5">
+                                <i data-lucide="@c.CategoryIcon" class="w-3 h-3 shrink-0"></i>
+                                <span class="truncate">@c.CategoryLabel · @c.VehicleName</span>
+                            </span>
+                            <span class="flex items-center justify-between gap-2 mt-0.5">
+                                <span class="text-[13px] truncate flex items-center gap-1 @(c.Unread > 0 ? "text-[#0a0a0a] font-medium" : "text-neutral-500")">
+                                    @if (!c.IsOpen)
+                                    {
+                                        <i data-lucide="lock" class="w-3 h-3 shrink-0 text-neutral-400" aria-label="Terminée"></i>
+                                    }
+                                    @if (c.PreviewMine)
+                                    {
+                                        <span class="text-neutral-500">Vous :</span>
+                                    }
+                                    <span class="truncate">@(string.IsNullOrEmpty(c.Preview) ? "Aucun message" : c.Preview)</span>
+                                </span>
+                                @if (c.Unread > 0)
+                                {
+                                    <span class="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold inline-flex items-center justify-center shrink-0" aria-label="@c.Unread non lu(s)">@(c.Unread > 99 ? "99+" : c.Unread.ToString())</span>
+                                }
+                            </span>
+                        </span>
+                    </a>
+                </li>
+            }
+        </ul>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="flex items-center justify-between gap-2 px-4 py-3 text-xs text-neutral-500 border-t border-neutral-100">
+                <span>Page @Model.Page / @Model.TotalPages</span>
+                <span class="flex gap-1.5">
+                    @if (Model.Page > 1)
+                    {
+                        <a asp-action="Index" asp-route-filter="@filterRoute" asp-route-q="@Model.Search" asp-route-page="@(Model.Page - 1)" class="px-2.5 py-1 rounded-lg border border-neutral-200 hover:bg-neutral-100">Plus récentes</a>
+                    }
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <a asp-action="Index" asp-route-filter="@filterRoute" asp-route-q="@Model.Search" asp-route-page="@(Model.Page + 1)" class="px-2.5 py-1 rounded-lg border border-neutral-200 hover:bg-neutral-100">Plus anciennes</a>
+                    }
+                </span>
+            </div>
+        }
+    }
+</div>

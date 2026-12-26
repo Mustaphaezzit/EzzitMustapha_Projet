@@ -105,7 +105,9 @@ namespace EzzitMustapha_MVC.Services
                     // Scanner anonyme (viewerUserId null) : ses messages sont ceux sans SenderUserId
                     Mine = m.SenderUserId == viewerUserId,
                     Content = m.Content,
-                    Time = m.SentAt.ToLocalTime().ToString("dd/MM HH:mm")
+                    Time = m.SentAt.ToLocalTime().ToString("dd/MM HH:mm"),
+                    Day = m.SentAt.ToLocalTime().ToString("yyyy-MM-dd"),
+                    Clock = m.SentAt.ToLocalTime().ToString("HH:mm")
                 })
                 .ToList();
         }
