@@ -1,0 +1,309 @@
+@model EzzitMustapha_MVC.Models.ProfileViewModel
+@using EzzitMustapha_MVC.Controllers
+@{
+    Layout = "~/Views/Shared/_LayoutOwner.cshtml";
+    ViewData["Title"] = "Mon profil";
+    ViewData["ActiveNav"] = "profile";
+
+    var name = Model.FullName.Trim().Length > 0 ? Model.FullName : "Mon profil";
+    var initial = Model.FullName.Trim().Length > 0 ? char.ToUpperInvariant(Model.FullName.Trim()[0]).ToString() : "?";
+    var memberSince = Model.CreatedAt.ToLocalTime().ToString("MMMM yyyy", new System.Globalization.CultureInfo("fr-FR"));
+
+    const string statCard = "group p-4 rounded-2xl bg-neutral-50 border border-neutral-200/70 hover:bg-white hover:border-neutral-300 transition";
+    const string statIcon = "w-9 h-9 rounded-xl bg-white border border-neutral-200 text-neutral-600 inline-flex items-center justify-center group-hover:text-[#0a0a0a]";
+    const string rowIcon = "w-9 h-9 rounded-xl bg-neutral-100 text-neutral-600 inline-flex items-center justify-center shrink-0";
+    const string verified = "text-[11px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md";
+    const string notVerified = "text-[11px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-md";
+}
+
+<div class="w-full space-y-6">
+
+    <!-- ==================== EN-TÊTE : NOM ET CHIFFRES ==================== -->
+    <section class="bg-white border border-neutral-200 rounded-3xl overflow-hidden" aria-labelledby="profileName">
+
+        <!-- Bandeau (la photo de couverture viendra avec la fonctionnalité 8) -->
+        <div class="relative h-32 sm:h-40 bg-gradient-to-br from-neutral-900 via-neutral-800 to-neutral-600">
+            <div class="absolute inset-0 opacity-[.18]" style="background-image:radial-gradient(#fff 1px, transparent 1px);background-size:22px 22px"></div>
+            <i data-lucide="qr-code" class="absolute -right-6 -bottom-10 w-56 h-56 text-white/[.06]" aria-hidden="true"></i>
+        </div>
+
+        <div class="px-5 sm:px-8 pb-6">
+            <div class="flex flex-col md:flex-row md:items-end gap-4 md:gap-6 -mt-12 relative z-10">
+                <span class="w-24 h-24 md:w-28 md:h-28 rounded-full ring-4 ring-white bg-[#0a0a0a] text-white inline-flex items-center justify-center text-4xl font-semibold shadow-sm shrink-0" aria-hidden="true">@initial</span>
+
+                <div class="flex-1 min-w-0 md:pb-2">
+                    <h1 id="profileName" class="text-2xl sm:text-3xl font-semibold text-[#0a0a0a] flex items-center gap-2 min-w-0">
+                        <span class="truncate">@name</span>
+                        @if (Model.IsStaff)
+                        {
+                            @* Badge réservé à l'équipe (Admin, Modérateur) *@
+                            <i data-lucide="badge-check" class="w-6 h-6 text-sky-500 shrink-0" aria-label="Équipe Nbehni (@Model.RoleLabel)" title="Équipe Nbehni · @Model.RoleLabel"></i>
+                        }
+                    </h1>
+                    <p class="text-sm text-neutral-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span class="inline-flex items-center gap-1.5"><i data-lucide="at-sign" class="w-3.5 h-3.5"></i>@(Model.Pseudo ?? "Pas encore de pseudo")</span>
+                        @if (Model.City != null)
+                        {
+                            <span class="inline-flex items-center gap-1.5"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>@Model.City</span>
+                        }
+                        <span class="inline-flex items-center gap-1.5"><i data-lucide="calendar" class="w-3.5 h-3.5"></i>Membre depuis @memberSince</span>
+                        @if (Model.IsStaff)
+                        {
+                            <span class="text-[11px] font-semibold uppercase tracking-wide bg-[#0a0a0a] text-white px-2 py-0.5 rounded-md">@Model.RoleLabel</span>
+                        }
+                    </p>
+                </div>
+
+                <div class="flex gap-2 md:pb-2">
+                    @if (!Model.EditMode)
+                    {
+                        <a asp-action="Index" asp-route-modifier="true" asp-fragment="apropos"
+                           class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] hover:bg-neutral-800 inline-flex items-center gap-2 transition">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>Modifier le profil
+                        </a>
+                    }
+                    <a asp-controller="Vehicles" asp-action="Index"
+                       class="px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-100 inline-flex items-center gap-2 transition">
+                        <i data-lucide="car" class="w-4 h-4"></i><span class="hidden sm:inline">Mes véhicules</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Chiffres -->
+            <div class="mt-6 pt-5 border-t border-neutral-100 grid grid-cols-2 md:grid-cols-4 gap-3">
+                <a asp-controller="Vehicles" asp-action="Index" class="@statCard">
+                    <span class="flex items-center justify-between">
+                        <span class="text-2xl font-semibold text-[#0a0a0a]">@Model.VehicleCount</span>
+                        <span class="@statIcon"><i data-lucide="car" class="w-4 h-4"></i></span>
+                    </span>
+                    <span class="block text-xs text-neutral-500 mt-1">Véhicules</span>
+                </a>
+                <a asp-controller="Alerts" asp-action="Index" class="@statCard">
+                    <span class="flex items-center justify-between">
+                        <span class="text-2xl font-semibold text-[#0a0a0a]">@Model.AlertsReceived</span>
+                        <span class="@statIcon"><i data-lucide="bell" class="w-4 h-4"></i></span>
+                    </span>
+                    <span class="block text-xs text-neutral-500 mt-1">Alertes reçues</span>
+                </a>
+                <a asp-controller="Community" asp-action="Index" class="@statCard">
+                    <span class="flex items-center justify-between">
+                        <span class="text-2xl font-semibold text-[#0a0a0a]">@Model.PostCount</span>
+                        <span class="@statIcon"><i data-lucide="messages-square" class="w-4 h-4"></i></span>
+                    </span>
+                    <span class="block text-xs text-neutral-500 mt-1">Publications</span>
+                </a>
+                <a asp-controller="Marketplace" asp-action="Index" class="@statCard">
+                    <span class="flex items-center justify-between">
+                        <span class="text-2xl font-semibold text-[#0a0a0a]">@Model.ActiveListingCount</span>
+                        <span class="@statIcon"><i data-lucide="store" class="w-4 h-4"></i></span>
+                    </span>
+                    <span class="block text-xs text-neutral-500 mt-1">Annonces en ligne</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ==================== À PROPOS (lecture ou modification) ==================== -->
+        <section id="apropos" class="lg:col-span-5 bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 scroll-mt-24" aria-labelledby="aboutTitle">
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <h2 id="aboutTitle" class="text-base font-semibold text-[#0a0a0a]">À propos</h2>
+                @if (!Model.EditMode)
+                {
+                    <a asp-action="Index" asp-route-modifier="true" asp-fragment="apropos"
+                       class="text-xs font-medium px-2.5 py-1.5 rounded-lg text-neutral-600 hover:text-[#0a0a0a] hover:bg-neutral-100 inline-flex items-center gap-1.5 transition">
+                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>Modifier
+                    </a>
+                }
+            </div>
+
+            @if (!Model.EditMode)
+            {
+                <!-- Lecture -->
+                <dl class="space-y-4 text-sm">
+                    <div class="flex items-start gap-3">
+                        <span class="@rowIcon"><i data-lucide="user" class="w-4 h-4"></i></span>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-neutral-500">Nom complet</dt>
+                            <dd class="font-medium text-[#0a0a0a] break-words">@Model.FullName</dd>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <span class="@rowIcon"><i data-lucide="at-sign" class="w-4 h-4"></i></span>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-neutral-500">Pseudo dans la communauté</dt>
+                            <dd class="font-medium text-[#0a0a0a] break-words flex flex-wrap items-center gap-2">
+                                @(Model.Pseudo != null ? "@" + Model.Pseudo : "Non choisi")
+                                <a asp-controller="Community" asp-action="Pseudo" asp-route-returnUrl="@Url.Action("Index")"
+                                   class="text-xs font-medium text-neutral-500 hover:text-[#0a0a0a] underline underline-offset-2">@(Model.Pseudo != null ? "Changer" : "Choisir")</a>
+                            </dd>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <span class="@rowIcon"><i data-lucide="map-pin" class="w-4 h-4"></i></span>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-neutral-500">Ville</dt>
+                            <dd class="font-medium text-[#0a0a0a]">@(Model.City ?? "Non précisée")</dd>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <span class="@rowIcon"><i data-lucide="mail" class="w-4 h-4"></i></span>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-neutral-500">E-mail</dt>
+                            <dd class="font-medium text-[#0a0a0a] break-words flex flex-wrap items-center gap-2">
+                                @(Model.Email ?? "—")
+                                @if (Model.Email != null)
+                                {
+                                    <span class="@(Model.EmailConfirmed ? verified : notVerified)">@(Model.EmailConfirmed ? "vérifié" : "non vérifié")</span>
+                                }
+                            </dd>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <span class="@rowIcon"><i data-lucide="phone" class="w-4 h-4"></i></span>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-neutral-500">Téléphone</dt>
+                            <dd class="font-medium text-[#0a0a0a] flex flex-wrap items-center gap-2">
+                                @(string.IsNullOrEmpty(Model.PhoneNumber) ? "—" : Model.PhoneNumber)
+                                @if (!string.IsNullOrEmpty(Model.PhoneNumber))
+                                {
+                                    <span class="@(Model.PhoneConfirmed ? verified : notVerified)">@(Model.PhoneConfirmed ? "vérifié" : "non vérifié")</span>
+                                }
+                            </dd>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <span class="@rowIcon"><i data-lucide="calendar" class="w-4 h-4"></i></span>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-neutral-500">Inscrit le</dt>
+                            <dd class="font-medium text-[#0a0a0a]">@Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</dd>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <span class="@rowIcon"><i data-lucide="log-in" class="w-4 h-4"></i></span>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-neutral-500">Dernière connexion</dt>
+                            <dd class="font-medium text-[#0a0a0a]">@(Model.LastLoginAt.HasValue ? Model.LastLoginAt.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm") : "—")</dd>
+                        </div>
+                    </div>
+                </dl>
+            }
+            else
+            {
+                <!-- Modification -->
+                <form asp-action="Update" method="post" class="space-y-4" novalidate>
+                    <div>
+                        <label asp-for="Form.FullName" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5"></label>
+                        <input asp-for="Form.FullName" name="FullName" class="nb-input" autocomplete="name" maxlength="150" />
+                    </div>
+                    <div>
+                        <label asp-for="Form.City" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5"></label>
+                        <select asp-for="Form.City" name="City" class="nb-input">
+                            <option value="">Non précisée</option>
+                            @foreach (var city in MarketplaceDisplay.Cities)
+                            {
+                                <option value="@city">@city</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="rounded-xl bg-neutral-50 border border-neutral-200/80 px-3.5 py-3 text-xs text-neutral-600">
+                        L'e-mail et le téléphone servent à vous connecter et à vous prévenir : ils ne se modifient pas ici.
+                    </div>
+                    <div class="flex justify-end gap-2 pt-1">
+                        <a asp-action="Index" class="px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 hover:bg-neutral-100 transition">Annuler</a>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] hover:bg-neutral-800 inline-flex items-center gap-2 transition">
+                            <i data-lucide="check" class="w-4 h-4"></i>Enregistrer
+                        </button>
+                    </div>
+                </form>
+            }
+        </section>
+
+        <div class="lg:col-span-7 space-y-6">
+
+            <!-- ==================== CE QUE LES AUTRES VOIENT ==================== -->
+            <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6" aria-labelledby="visibilityTitle">
+                <h2 id="visibilityTitle" class="text-base font-semibold text-[#0a0a0a]">Ce que les autres voient</h2>
+                <p class="text-sm text-neutral-500 font-light mt-0.5">Votre profil est privé : il n'est jamais affiché publiquement.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                    <div class="p-4 rounded-2xl border border-neutral-200/80 bg-neutral-50">
+                        <i data-lucide="scan-line" class="w-5 h-5 text-neutral-700"></i>
+                        <p class="text-sm font-semibold mt-2">Qui scanne votre QR</p>
+                        <p class="text-xs text-neutral-500 mt-1 leading-relaxed">Marque, modèle et couleur du véhicule. Jamais votre nom, téléphone ni plaque.</p>
+                    </div>
+                    <div class="p-4 rounded-2xl border border-neutral-200/80 bg-neutral-50">
+                        <i data-lucide="users" class="w-5 h-5 text-neutral-700"></i>
+                        <p class="text-sm font-semibold mt-2">Communauté et annonces</p>
+                        <p class="text-xs text-neutral-500 mt-1 leading-relaxed">Seulement votre pseudo. Dans les messages, vous choisissez ce que vous partagez.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== MES DONNÉES ==================== -->
+            <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4" aria-labelledby="dataTitle">
+                <span class="w-11 h-11 rounded-2xl bg-neutral-100 text-neutral-700 inline-flex items-center justify-center shrink-0"><i data-lucide="file-json" class="w-5 h-5"></i></span>
+                <div class="flex-1 min-w-0">
+                    <h2 id="dataTitle" class="text-base font-semibold text-[#0a0a0a]">Mes données</h2>
+                    <p class="text-sm text-neutral-500 mt-0.5">
+                        Une copie de tout ce que Nbehni conserve sur vous, dans un fichier JSON.
+                        @if (Model.ConsentAcceptedAt.HasValue)
+                        {
+                            <span>Politique de <a asp-controller="Home" asp-action="Privacy" class="underline underline-offset-2">confidentialité</a> acceptée le @Model.ConsentAcceptedAt.Value.ToLocalTime().ToString("dd/MM/yyyy").</span>
+                        }
+                    </p>
+                </div>
+                <form asp-action="Export" method="post">
+                    <button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-medium border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-100 inline-flex items-center gap-2 whitespace-nowrap transition">
+                        <i data-lucide="download" class="w-4 h-4"></i>Télécharger
+                    </button>
+                </form>
+            </section>
+
+            <!-- ==================== SUPPRIMER MON COMPTE ==================== -->
+            <section id="supprimer" class="bg-white border border-[#fecdca] rounded-3xl p-5 sm:p-6 scroll-mt-24" aria-labelledby="deleteTitle">
+                <div class="flex items-center gap-4">
+                    <span class="w-11 h-11 rounded-2xl bg-[#fef3f2] text-[#d92d20] inline-flex items-center justify-center shrink-0"><i data-lucide="user-x" class="w-5 h-5"></i></span>
+                    <div class="min-w-0">
+                        <h2 id="deleteTitle" class="text-base font-semibold text-[#d92d20]">Supprimer mon compte</h2>
+                        <p class="text-sm text-neutral-500 mt-0.5">Définitif : vos informations, véhicules et contenus sont effacés.</p>
+                    </div>
+                </div>
+                <ul class="mt-4 text-sm text-neutral-600 space-y-1 list-disc ps-5">
+                    <li>Vos informations personnelles sont effacées et vous êtes déconnecté.</li>
+                    <li>Vos @Model.VehicleCount véhicule(s) sont retirés : leurs QR Codes ne fonctionnent plus et vos cartes grises sont effacées.</li>
+                    <li>Vos publications, commentaires et annonces disparaissent ; vos conversations sont fermées.</li>
+                </ul>
+                @if (Model.IsLastAdmin)
+                {
+                    <p class="mt-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
+                        Vous êtes le dernier Admin : nommez d'abord un autre Admin avant de supprimer votre compte.
+                    </p>
+                }
+                else
+                {
+                    <form asp-action="Delete" method="post" class="mt-4 space-y-3"
+                          data-confirm="Votre compte et vos données seront supprimés définitivement." data-confirm-title="Supprimer votre compte ?"
+                          data-confirm-ok="Supprimer définitivement" data-confirm-tone="danger">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="confirmation" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Tapez <span class="font-mono">@ProfileController.DeleteWord</span></label>
+                                <input id="confirmation" name="confirmation" class="nb-input font-mono" autocomplete="off" required pattern="@ProfileController.DeleteWord" />
+                            </div>
+                            @if (Model.HasPassword)
+                            {
+                                <div>
+                                    <label for="password" class="block text-xs font-semibold text-[#0a0a0a] mb-1.5">Mot de passe</label>
+                                    <input id="password" name="password" type="password" class="nb-input" autocomplete="current-password" required />
+                                </div>
+                            }
+                        </div>
+                        <button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#d92d20] text-white hover:bg-[#b42318] inline-flex items-center gap-2 transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>Supprimer mon compte
+                        </button>
+                    </form>
+                }
+            </section>
+        </div>
+    </div>
+</div>

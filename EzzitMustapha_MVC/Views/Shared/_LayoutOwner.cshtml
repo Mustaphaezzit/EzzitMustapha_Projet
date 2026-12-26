@@ -31,7 +31,7 @@
         (Key: "alerts",    Controller: "Alerts",    Action: "Index", Icon: "bell",             Label: "Alertes",         Soon: false),
         (Key: "community", Controller: "Community", Action: "Index", Icon: "users",            Label: "Communauté",      Soon: false),
         (Key: "marketplace", Controller: "Marketplace", Action: "Index", Icon: "store",        Label: "Marketplace",     Soon: false),
-        (Key: "profile",   Controller: "",          Action: "",      Icon: "user",             Label: "Profil",          Soon: true)
+        (Key: "profile",   Controller: "Profile",   Action: "Index", Icon: "user",             Label: "Profil",          Soon: false)
     };
 
     string NavClass(string key)
@@ -227,14 +227,15 @@
                           data-count="@unreadNotificationCount" aria-hidden="true">@(unreadNotificationCount > 99 ? "99+" : unreadNotificationCount.ToString())</span>
                 </a>
 
-                <div class="hidden sm:flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200/80">
+                <a asp-controller="Profile" asp-action="Index" title="Mon profil"
+                   class="hidden sm:flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200/80 hover:bg-neutral-100 transition">
                     <span class="w-7 h-7 rounded-full bg-[#0a0a0a] text-white text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">
                         @initial
                     </span>
                     <span class="hidden sm:inline-block text-xs font-medium text-[#0a0a0a] max-w-[160px] truncate">
                         @fullName
                     </span>
-                </div>
+                </a>
 
                 <form asp-controller="Auth" asp-action="Logout" method="post" class="inline">
                     @Html.AntiForgeryToken()
