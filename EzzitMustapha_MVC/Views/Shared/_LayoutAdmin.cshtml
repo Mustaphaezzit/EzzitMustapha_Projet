@@ -2,6 +2,7 @@
 @using EzzitMustapha_MVC.Entities.Enums
 @inject EzzitMustapha_MVC.Data.MyDbContext LayoutDb
 @inject EzzitMustapha_MVC.Services.ConversationService LayoutConversations
+@inject EzzitMustapha_MVC.Services.ProfileImageStorage LayoutImages
 @{
     var activeNav = ViewData["ActiveNav"] as string ?? "";
 
@@ -21,6 +22,15 @@
     var pageTitle = ViewData["Title"] as string ?? "Administration";
     var fullName = User.Identity?.Name ?? "";
     var initial = fullName.Trim().Length > 0 ? char.ToUpperInvariant(fullName.Trim()[0]).ToString() : "?";
+
+    // Photo de profil du badge en haut à droite (servie par /profil/photo, au propriétaire seulement)
+    string? layoutAvatarUrl = null;
+    if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var avatarUserId))
+    {
+        var avatarFile = LayoutDb.Users.Where(u => u.Id == avatarUserId).Select(u => u.AvatarFileName).FirstOrDefault();
+        if (LayoutImages.Exists(avatarFile))
+            layoutAvatarUrl = Url.Action("Photo", "Profile", new { v = avatarFile!.Substring(0, 8) });
+    }
 
     // AdminOnly = réservé au rôle Admin ; les autres entrées sont visibles par Admin et Moderator.
     // Le menu n'est qu'un confort : chaque contrôleur réservé à l'Admin porte [Authorize(Roles = "Admin")].
@@ -252,8 +262,15 @@
 
                 <a asp-controller="Profile" asp-action="Index" title="Mon profil"
                    class="hidden sm:flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200/80 hover:bg-neutral-100 transition">
-                    <span class="w-7 h-7 rounded-full bg-[#0a0a0a] text-white text-xs font-semibold inline-flex items-center justify-center shrink-0" aria-hidden="true">
-                        @initial
+                    <span class="w-7 h-7 rounded-full bg-[#0a0a0a] text-white text-xs font-semibold overflow-hidden inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                        @if (layoutAvatarUrl != null)
+                        {
+                            <img src="@layoutAvatarUrl" alt="" class="w-full h-full object-cover" />
+                        }
+                        else
+                        {
+                            @initial
+                        }
                     </span>
                     <span class="hidden sm:inline-block text-xs font-medium text-[#0a0a0a] max-w-[160px] truncate">
                         @fullName

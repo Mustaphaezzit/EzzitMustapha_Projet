@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace EzzitMustapha_MVC.Controllers
 {
-    // Profil de l'utilisateur connecté (loi 09-08) : voir et corriger ses informations,
+    // Profil de l'utilisateur connecté (loi 09-08) : voir et corriger ses informations, photos de profil et de couverture,
     // télécharger ses données, supprimer son compte. Toujours le compte connecté : aucun id dans l'URL.
     [Route("profil")]
     public class ProfileController : OwnerBaseController
@@ -21,11 +21,13 @@ namespace EzzitMustapha_MVC.Controllers
         public const string DeleteWord = "SUPPRIMER";
 
         private readonly AccountDataService _accountData;
+        private readonly ProfileImageStorage _images;
         private readonly PasswordHasher<User> _hasher = new PasswordHasher<User>();
 
-        public ProfileController(MyDbContext myDb, AccountDataService accountData) : base(myDb)
+        public ProfileController(MyDbContext myDb, AccountDataService accountData, ProfileImageStorage images) : base(myDb)
         {
             _accountData = accountData;
+            _images = images;
         }
 
         // ==================== PAGE ====================
@@ -54,6 +56,13 @@ namespace EzzitMustapha_MVC.Controllers
             vm.LastLoginAt = user.LastLoginAt;
             vm.ConsentAcceptedAt = user.ConsentAcceptedAt;
 
+            // Adresse de la photo seulement si le fichier existe. « v » (début du nom aléatoire) change avec la photo :
+            // le navigateur garde l'image en cache et recharge la nouvelle dès qu'elle change.
+            if (_images.Exists(user.AvatarFileName))
+                vm.AvatarUrl = Url.Action(nameof(Photo), new { v = user.AvatarFileName!.Substring(0, 8) });
+            if (_images.Exists(user.CoverFileName))
+                vm.CoverUrl = Url.Action(nameof(Cover), new { v = user.CoverFileName!.Substring(0, 8) });
+
             vm.VehicleCount = _myDb.Vehicles.Count(v => v.OwnerId == user.Id && !v.IsDeleted);
             vm.AlertsReceived = _myDb.VehicleAlerts.Count(a => a.Vehicle.OwnerId == user.Id && !a.Vehicle.IsDeleted && !a.IsDeleted);
             vm.PostCount = _myDb.Posts.Count(p => p.AuthorId == user.Id && !p.IsDeleted);
@@ -67,6 +76,122 @@ namespace EzzitMustapha_MVC.Controllers
             vm.Form.City = user.City;
 
             return View(vm);
+        }
+
+        // ==================== PHOTOS (profil et couverture) ====================
+
+        // Afficher : seulement au propriétaire (un autre compte reçoit 404), jamais d'URL directe vers App_Data
+        [HttpGet("photo")]
+        public IActionResult Photo()
+        {
+            return ServeImage(false);
+        }
+
+        [HttpGet("couverture")]
+        public IActionResult Cover()
+        {
+            return ServeImage(true);
+        }
+
+        // Envoyer : RequestSizeLimit refuse un envoi trop gros avant même de le lire (image 5 Mo + marge du formulaire)
+        [HttpPost("photo")]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(6 * 1024 * 1024)]
+        public IActionResult UploadPhoto(IFormFile? image)
+        {
+            return SaveImage(image, false);
+        }
+
+        [HttpPost("couverture")]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(6 * 1024 * 1024)]
+        public IActionResult UploadCover(IFormFile? image)
+        {
+            return SaveImage(image, true);
+        }
+
+        // Retirer : on revient à l'initiale / au bandeau par défaut
+        [HttpPost("photo/retirer")]
+        [ValidateAntiForgeryToken]
+        public IActionResult RemovePhoto()
+        {
+            return RemoveImage(false);
+        }
+
+        [HttpPost("couverture/retirer")]
+        [ValidateAntiForgeryToken]
+        public IActionResult RemoveCover()
+        {
+            return RemoveImage(true);
+        }
+
+        // isCover : true = photo de couverture, false = photo de profil
+        private IActionResult ServeImage(bool isCover)
+        {
+            var user = GetCurrentUser();
+            if (user is null) return NotFound();
+
+            string? fileName = isCover ? user.CoverFileName : user.AvatarFileName;
+            string? path = _images.GetFullPath(fileName);
+            if (path == null) return NotFound();
+
+            // « private » : gardée en cache par le navigateur de cette personne seulement (7 jours)
+            Response.Headers.CacheControl = "private, max-age=604800";
+            return PhysicalFile(path, DocumentStorage.ContentTypeFor(Path.GetExtension(path)));
+        }
+
+        private IActionResult SaveImage(IFormFile? image, bool isCover)
+        {
+            var user = GetCurrentUser();
+            if (user is null) return RedirectToAction("Index", "Auth");
+
+            string extension;
+            string error;
+            if (!_images.TryValidate(image, out extension, out error))
+            {
+                TempData["Error"] = error;
+                return RedirectToAction(nameof(Index));
+            }
+
+            string newFile = _images.Save(image!, extension);
+            string? oldFile;
+            if (isCover)
+            {
+                oldFile = user.CoverFileName;
+                user.CoverFileName = newFile;
+            }
+            else
+            {
+                oldFile = user.AvatarFileName;
+                user.AvatarFileName = newFile;
+            }
+            user.UpdatedAt = DateTime.UtcNow;
+            _myDb.SaveChanges();
+
+            // Ancien fichier effacé APRÈS l'enregistrement : la base ne pointe jamais vers un fichier effacé
+            _images.Delete(oldFile);
+
+            TempData["Success"] = isCover ? "Photo de couverture mise à jour." : "Photo de profil mise à jour.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        private IActionResult RemoveImage(bool isCover)
+        {
+            var user = GetCurrentUser();
+            if (user is null) return RedirectToAction("Index", "Auth");
+
+            string? oldFile = isCover ? user.CoverFileName : user.AvatarFileName;
+            if (oldFile != null)
+            {
+                if (isCover) user.CoverFileName = null;
+                else user.AvatarFileName = null;
+                user.UpdatedAt = DateTime.UtcNow;
+                _myDb.SaveChanges();
+                _images.Delete(oldFile);
+            }
+
+            TempData["Success"] = isCover ? "Photo de couverture retirée." : "Photo de profil retirée.";
+            return RedirectToAction(nameof(Index));
         }
 
         // ==================== MODIFIER (nom et ville) ====================

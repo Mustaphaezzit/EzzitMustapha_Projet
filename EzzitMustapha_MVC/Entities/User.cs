@@ -13,7 +13,8 @@ public class User : Base
     public bool PhoneConfirmed { get; set; }                           // true après le code OTP
     [MaxLength(150)] public string? Email { get; set; }
     [MaxLength(100)] public string? City { get; set; }
-    [MaxLength(64)] public string? AvatarFileName { get; set; }
+    [MaxLength(64)] public string? AvatarFileName { get; set; }       // photo de profil (App_Data/Profiles, nom aléatoire)
+    [MaxLength(64)] public string? CoverFileName { get; set; }        // photo de couverture (même dossier)
 
     [MaxLength(255)] public string PasswordHash { get; set; } = "";    // jamais le mot de passe lui-même
     public UserRole Role { get; set; } = UserRole.User;

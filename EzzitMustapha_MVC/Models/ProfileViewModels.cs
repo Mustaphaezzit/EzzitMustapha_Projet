@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace EzzitMustapha_MVC.Models
 {
-    // Page Profil (fonctionnalité 7). Les photos de profil et de couverture viendront avec la fonctionnalité 8.
+    // Page Profil (fonctionnalités 7 et 8)
     public class ProfileViewModel
     {
         public string FullName { get; set; } = "";
@@ -11,6 +11,8 @@ namespace EzzitMustapha_MVC.Models
         public string RoleLabel { get; set; } = "";
         public bool IsStaff { get; set; }             // Admin ou Modérateur : badge « Équipe Nbehni »
         public bool EditMode { get; set; }            // formulaire « À propos » ouvert (/profil?modifier=true)
+        public string? AvatarUrl { get; set; }        // null = initiale du nom
+        public string? CoverUrl { get; set; }         // null = bandeau par défaut
 
         public string? Email { get; set; }
         public bool EmailConfirmed { get; set; }

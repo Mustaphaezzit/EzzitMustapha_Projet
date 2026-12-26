@@ -21,15 +21,31 @@
     <!-- ==================== EN-TÊTE : NOM ET CHIFFRES ==================== -->
     <section class="bg-white border border-neutral-200 rounded-3xl overflow-hidden" aria-labelledby="profileName">
 
-        <!-- Bandeau (la photo de couverture viendra avec la fonctionnalité 8) -->
-        <div class="relative h-32 sm:h-40 bg-gradient-to-br from-neutral-900 via-neutral-800 to-neutral-600">
-            <div class="absolute inset-0 opacity-[.18]" style="background-image:radial-gradient(#fff 1px, transparent 1px);background-size:22px 22px"></div>
-            <i data-lucide="qr-code" class="absolute -right-6 -bottom-10 w-56 h-56 text-white/[.06]" aria-hidden="true"></i>
+        <!-- Couverture : la photo choisie, sinon le bandeau par défaut -->
+        <div class="relative h-40 sm:h-56 lg:h-64 bg-gradient-to-br from-neutral-900 via-neutral-800 to-neutral-600">
+            @if (Model.CoverUrl != null)
+            {
+                <img src="@Model.CoverUrl" alt="" class="absolute inset-0 w-full h-full object-cover" />
+            }
+            else
+            {
+                <div class="absolute inset-0 opacity-[.18]" style="background-image:radial-gradient(#fff 1px, transparent 1px);background-size:22px 22px"></div>
+                <i data-lucide="qr-code" class="absolute -right-6 -bottom-10 w-56 h-56 text-white/[.06]" aria-hidden="true"></i>
+            }
         </div>
 
         <div class="px-5 sm:px-8 pb-6">
             <div class="flex flex-col md:flex-row md:items-end gap-4 md:gap-6 -mt-12 relative z-10">
-                <span class="w-24 h-24 md:w-28 md:h-28 rounded-full ring-4 ring-white bg-[#0a0a0a] text-white inline-flex items-center justify-center text-4xl font-semibold shadow-sm shrink-0" aria-hidden="true">@initial</span>
+                <span class="w-24 h-24 md:w-28 md:h-28 rounded-full ring-4 ring-white bg-[#0a0a0a] text-white overflow-hidden inline-flex items-center justify-center text-4xl font-semibold shadow-sm shrink-0">
+                    @if (Model.AvatarUrl != null)
+                    {
+                        <img src="@Model.AvatarUrl" alt="Photo de profil" class="w-full h-full object-cover" />
+                    }
+                    else
+                    {
+                        <span aria-hidden="true">@initial</span>
+                    }
+                </span>
 
                 <div class="flex-1 min-w-0 md:pb-2">
                     <h1 id="profileName" class="text-2xl sm:text-3xl font-semibold text-[#0a0a0a] flex items-center gap-2 min-w-0">
@@ -222,11 +238,63 @@
 
         <div class="lg:col-span-7 space-y-6">
 
+            <!-- ==================== PHOTOS ==================== -->
+            <section id="photos" class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6 scroll-mt-24" aria-labelledby="photosTitle">
+                <h2 id="photosTitle" class="text-base font-semibold text-[#0a0a0a]">Photos</h2>
+                <p class="text-sm text-neutral-500 font-light mt-0.5">JPG, PNG ou WEBP, 5 Mo maximum. Visibles par vous seul.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+
+                    <!-- Photo de profil -->
+                    <div class="p-4 rounded-2xl border border-neutral-200/80 bg-neutral-50 space-y-3">
+                        <p class="text-sm font-semibold flex items-center gap-2"><i data-lucide="circle-user" class="w-4 h-4"></i>Photo de profil</p>
+                        <form asp-action="UploadPhoto" method="post" enctype="multipart/form-data" class="space-y-2">
+                            <label for="avatarInput" class="sr-only">Choisir une photo de profil</label>
+                            <input type="file" id="avatarInput" name="image" accept="image/jpeg,image/png,image/webp" required
+                                   class="block w-full text-xs text-neutral-600 file:me-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-white file:text-[#0a0a0a] file:font-medium file:cursor-pointer" />
+                            <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] hover:bg-neutral-800 inline-flex items-center justify-center gap-2 transition">
+                                <i data-lucide="upload" class="w-4 h-4"></i>Envoyer
+                            </button>
+                        </form>
+                        @if (Model.AvatarUrl != null)
+                        {
+                            <form asp-action="RemovePhoto" method="post"
+                                  data-confirm="Votre initiale sera affichée à la place." data-confirm-title="Retirer la photo ?" data-confirm-ok="Retirer" data-confirm-tone="danger">
+                                <button type="submit" class="w-full px-4 py-2 rounded-xl text-sm font-medium text-[#d92d20] hover:bg-[#fef3f2] inline-flex items-center justify-center gap-2 transition">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>Retirer la photo
+                                </button>
+                            </form>
+                        }
+                    </div>
+
+                    <!-- Photo de couverture -->
+                    <div class="p-4 rounded-2xl border border-neutral-200/80 bg-neutral-50 space-y-3">
+                        <p class="text-sm font-semibold flex items-center gap-2"><i data-lucide="image" class="w-4 h-4"></i>Couverture <span class="text-xs font-normal text-neutral-400">(format large)</span></p>
+                        <form asp-action="UploadCover" method="post" enctype="multipart/form-data" class="space-y-2">
+                            <label for="coverInput" class="sr-only">Choisir une photo de couverture</label>
+                            <input type="file" id="coverInput" name="image" accept="image/jpeg,image/png,image/webp" required
+                                   class="block w-full text-xs text-neutral-600 file:me-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-white file:text-[#0a0a0a] file:font-medium file:cursor-pointer" />
+                            <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#0a0a0a] hover:bg-neutral-800 inline-flex items-center justify-center gap-2 transition">
+                                <i data-lucide="upload" class="w-4 h-4"></i>Envoyer
+                            </button>
+                        </form>
+                        @if (Model.CoverUrl != null)
+                        {
+                            <form asp-action="RemoveCover" method="post"
+                                  data-confirm="Le bandeau par défaut sera affiché." data-confirm-title="Retirer la couverture ?" data-confirm-ok="Retirer" data-confirm-tone="danger">
+                                <button type="submit" class="w-full px-4 py-2 rounded-xl text-sm font-medium text-[#d92d20] hover:bg-[#fef3f2] inline-flex items-center justify-center gap-2 transition">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>Retirer la couverture
+                                </button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </section>
+
             <!-- ==================== CE QUE LES AUTRES VOIENT ==================== -->
             <section class="bg-white border border-neutral-200 rounded-3xl p-5 sm:p-6" aria-labelledby="visibilityTitle">
                 <h2 id="visibilityTitle" class="text-base font-semibold text-[#0a0a0a]">Ce que les autres voient</h2>
                 <p class="text-sm text-neutral-500 font-light mt-0.5">Votre profil est privé : il n'est jamais affiché publiquement.</p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
                     <div class="p-4 rounded-2xl border border-neutral-200/80 bg-neutral-50">
                         <i data-lucide="scan-line" class="w-5 h-5 text-neutral-700"></i>
                         <p class="text-sm font-semibold mt-2">Qui scanne votre QR</p>
@@ -236,6 +304,11 @@
                         <i data-lucide="users" class="w-5 h-5 text-neutral-700"></i>
                         <p class="text-sm font-semibold mt-2">Communauté et annonces</p>
                         <p class="text-xs text-neutral-500 mt-1 leading-relaxed">Seulement votre pseudo. Dans les messages, vous choisissez ce que vous partagez.</p>
+                    </div>
+                    <div class="p-4 rounded-2xl border border-neutral-200/80 bg-neutral-50">
+                        <i data-lucide="image" class="w-5 h-5 text-neutral-700"></i>
+                        <p class="text-sm font-semibold mt-2">Vos photos</p>
+                        <p class="text-xs text-neutral-500 mt-1 leading-relaxed">Visibles par vous seul : aucune adresse publique ne permet de les ouvrir.</p>
                     </div>
                 </div>
             </section>
@@ -270,7 +343,7 @@
                     </div>
                 </div>
                 <ul class="mt-4 text-sm text-neutral-600 space-y-1 list-disc ps-5">
-                    <li>Vos informations personnelles sont effacées et vous êtes déconnecté.</li>
+                    <li>Vos informations personnelles et vos photos sont effacées et vous êtes déconnecté.</li>
                     <li>Vos @Model.VehicleCount véhicule(s) sont retirés : leurs QR Codes ne fonctionnent plus et vos cartes grises sont effacées.</li>
                     <li>Vos publications, commentaires et annonces disparaissent ; vos conversations sont fermées.</li>
                 </ul>

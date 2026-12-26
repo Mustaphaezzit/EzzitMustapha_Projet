@@ -92,8 +92,9 @@ if (behindProxy)
 
 builder.Services.AddScoped<EzzitMustapha_MVC.Services.EmailService>();
 builder.Services.AddSingleton<EzzitMustapha_MVC.Services.DocumentStorage>();
+builder.Services.AddSingleton<EzzitMustapha_MVC.Services.ProfileImageStorage>();   // photos de profil et de couverture (App_Data/Profiles)
 builder.Services.AddScoped<EzzitMustapha_MVC.Services.DataRetentionService>();   // durées de conservation
-builder.Services.AddScoped<EzzitMustapha_MVC.Services.AccountDataService>();     // suppression définitive d'un compte
+builder.Services.AddScoped<EzzitMustapha_MVC.Services.AccountDataService>();     // export, suppression d'un compte (profil, corbeille)
 
 // Scan public : compteurs anti-abus en mémoire + hachage des IP (sel : "Scan:IpHashSalt" dans appsettings.json, ou Scan__IpHashSalt dans .env)
 builder.Services.AddMemoryCache();

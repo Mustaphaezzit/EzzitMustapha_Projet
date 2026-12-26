@@ -8,16 +8,18 @@ namespace EzzitMustapha_MVC.Services
 {
     // Données d'un compte (loi 09-08) : export et suppression par la personne (page Profil),
     // suppression définitive depuis la corbeille (Admin).
-    // À compléter avec les photos de profil (8), les photos d'annonces (11) et les appareils push (14).
+    // À compléter avec les photos d'annonces (11) et les appareils push (14).
     public class AccountDataService
     {
         private readonly MyDbContext _myDb;
         private readonly DocumentStorage _documents;
+        private readonly ProfileImageStorage _images;
 
-        public AccountDataService(MyDbContext myDb, DocumentStorage documents)
+        public AccountDataService(MyDbContext myDb, DocumentStorage documents, ProfileImageStorage images)
         {
             _myDb = myDb;
             _documents = documents;
+            _images = images;
         }
 
         // ==================== EXPORT ====================
@@ -181,11 +183,14 @@ namespace EzzitMustapha_MVC.Services
                     var likedPostIds = likes.Select(l => l.PostId).Distinct().ToList();
                     _myDb.PostLikes.RemoveRange(likes);
                     _myDb.Notifications.RemoveRange(_myDb.Notifications.Where(n => n.UserId == id).ToList());
+                    string? avatar = user.AvatarFileName;
+                    string? cover = user.CoverFileName;
                     _myDb.Users.Remove(user);
                     _myDb.AuditLogs.Add(new AuditLog { UserId = adminId, Action = "UserPurged", EntityName = nameof(User), EntityId = id, Details = "ligne supprimée" });
                     _myDb.SaveChanges();
 
                     RecountLikes(likedPostIds);
+                    DeleteProfileImages(avatar, cover);
                     return true;
                 }
                 catch (DbUpdateException)
@@ -261,7 +266,10 @@ namespace EzzitMustapha_MVC.Services
             user.PhoneNumber = AdminUserDisplay.PurgedPhonePrefix + id;
             user.PhoneConfirmed = false;
             user.City = null;
+            string? oldAvatar = user.AvatarFileName;
+            string? oldCover = user.CoverFileName;
             user.AvatarFileName = null;
+            user.CoverFileName = null;
             user.PasswordHash = "";
             user.EmailVerificationToken = null;
             user.EmailVerificationTokenExpiresAt = null;
@@ -291,7 +299,22 @@ namespace EzzitMustapha_MVC.Services
                     // Fichier déjà absent : rien à faire (la ligne en base est déjà enregistrée)
                 }
             }
+            DeleteProfileImages(oldAvatar, oldCover);
 
+        }
+
+        // Photos de profil et de couverture, effacées APRÈS l'enregistrement (comme les cartes grises)
+        private void DeleteProfileImages(string? avatar, string? cover)
+        {
+            try
+            {
+                _images.Delete(avatar);
+                _images.Delete(cover);
+            }
+            catch (Exception)
+            {
+                // Fichier verrouillé ou déjà absent : le compte est déjà anonymisé en base, rien d'autre à faire
+            }
         }
 
         private void RecountLikes(List<int> postIds)

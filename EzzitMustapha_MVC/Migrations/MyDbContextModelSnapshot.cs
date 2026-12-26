@@ -669,6 +669,10 @@ namespace EzzitMustapha_MVC.Migrations
                     b.Property<DateTime?>("ConsentAcceptedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("CoverFileName")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -704,6 +708,13 @@ namespace EzzitMustapha_MVC.Migrations
 
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("LockReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("LockedByAdmin")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime?>("LockoutEnd")
                         .HasColumnType("datetime2");

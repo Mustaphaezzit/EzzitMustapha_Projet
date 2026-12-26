@@ -50,7 +50,8 @@
             return true;
         }
 
-        private static bool HasValidSignature(IFormFile file, string extension)
+        // Public : aussi utilisée par ProfileImageStorage pour les photos de profil
+        public static bool HasValidSignature(IFormFile file, string extension)
         {
             var header = new byte[12];
             int read;
